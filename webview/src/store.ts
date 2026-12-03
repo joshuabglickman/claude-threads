@@ -1,0 +1,151 @@
+import {
+  ChatThread, Turn, continuationSessionId, deserialize, isRunning, makeTitle, newThread, newTurn, serialize,
+} from './model';
+import { DEFAULT_SETTINGS, HostMessage, Settings, WebviewMessage } from './protocol';
+import { PermissionAnswer, ProcessHost, QuestionPick, Runner } from './runner';
+
+const SAVE_DELAY_MS = 1000;
+
+/** Owns all threads of a project, starts/cancels their Claude processes and persists them through the host. */
+export class ThreadStore {
+  threads: ChatThread[] = [];
+  settings: Settings = { ...DEFAULT_SETTINGS };
+  private readonly byThread = new Map<string, Runner>();
+  private readonly byProc = new Map<string, Runner>();
+  private readonly listeners = new Set<() => void>();
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  constructor(private readonly post: (m: WebviewMessage) => void) {}
+
+  load(json: string | null): void {
+    this.threads = deserialize(json);
+    this.changed(false);
+  }
+
+  onChange(l: () => void): void {
+    this.listeners.add(l);
+  }
+
+  /** Routes process output from the host to the runner that owns the process. */
+  handleHostMessage(m: HostMessage): void {
+    switch (m.type) {
+      case 'stdout':
+        this.byProc.get(m.procId)?.onStdout(m.line);
+        break;
+      case 'stderr':
+        this.byProc.get(m.procId)?.onStderr(m.text);
+        break;
+      case 'exit':
+        this.byProc.get(m.procId)?.onExit(m.code);
+        break;
+      case 'spawnError':
+        this.byProc.get(m.procId)?.onSpawnError(m.message);
+        break;
+    }
+  }
+
+  newThread(): ChatThread {
+    const t = newThread(this.settings.defaultModel, this.settings.defaultPermissionMode);
+    this.threads.unshift(t);
+    this.changed();
+    return t;
+  }
+
+  deleteThread(t: ChatThread): void {
+    this.cancel(t);
+    this.threads = this.threads.filter(x => x !== t);
+    this.changed();
+  }
+
+  runningCount(): number {
+    return this.byThread.size;
+  }
+
+  /** Appends a message to the thread and starts Claude on it. */
+  send(t: ChatThread, text: string): void {
+    if (!text.trim() || isRunning(t)) return;
+    if (t.turns.length === 0) t.title = makeTitle(text);
+    const turn = newTurn(text.trim(), continuationSessionId(t));
+    t.turns.push(turn);
+    this.start(t, turn);
+  }
+
+  /**
+   * Replaces message `turnIndex` with new text, discards it and every later turn, and re-runs from the session
+   * state that existed right before that message was originally sent.
+   */
+  editAndResend(t: ChatThread, turnIndex: number, newText: string): void {
+    if (!newText.trim() || turnIndex < 0 || turnIndex >= t.turns.length) return;
+    this.cancel(t);
+    const parent = t.turns[turnIndex].parentSessionId;
+    t.turns.length = turnIndex;
+    if (turnIndex === 0) t.title = makeTitle(newText);
+    const turn = newTurn(newText.trim(), parent);
+    t.turns.push(turn);
+    this.start(t, turn);
+  }
+
+  cancel(t: ChatThread): void {
+    const r = this.byThread.get(t.id);
+    this.byThread.delete(t.id);
+    r?.cancel();
+    this.changed();
+  }
+
+  cancelAll(): void {
+    for (const t of [...this.threads]) this.cancel(t);
+  }
+
+  /** Answers a permission request Claude is waiting on in this thread's running turn. */
+  answerPermission(t: ChatThread, requestId: string, answer: PermissionAnswer): void {
+    this.byThread.get(t.id)?.answerPermission(requestId, answer);
+  }
+
+  /** Answers an AskUserQuestion prompt (one pick per question); Skip is `answerPermission(…, 'deny')`. */
+  answerQuestions(t: ChatThread, requestId: string, picks: QuestionPick[]): boolean {
+    return this.byThread.get(t.id)?.answerQuestions(requestId, picks) ?? false;
+  }
+
+  private start(t: ChatThread, turn: Turn): void {
+    const processes: ProcessHost = {
+      spawn: (procId, args, stdin) => this.post({ type: 'spawn', procId, args, stdin, keepStdinOpen: true }),
+      write: (procId, data) => this.post({ type: 'writeStdin', procId, data }),
+      closeStdin: procId => this.post({ type: 'closeStdin', procId }),
+      kill: procId => this.post({ type: 'kill', procId }),
+    };
+    const runner = new Runner(t, turn, this.settings, processes,
+      () => this.changed(),
+      r => {
+        this.byProc.delete(r.procId);
+        if (this.byThread.get(t.id) === r) this.byThread.delete(t.id);
+        this.post({ type: 'turnFinished' });
+        this.changed();
+        this.saveNow();
+      });
+    this.byThread.set(t.id, runner);
+    this.byProc.set(runner.procId, runner);
+    runner.start();
+  }
+
+  // ------------------------------------------------------------------------------------------ change + save
+
+  /** Call after changing a thread directly (e.g. its model), so views refresh and the change is saved. */
+  markChanged(): void {
+    this.changed();
+  }
+
+  private changed(save = true): void {
+    for (const l of this.listeners) l();
+    if (save && !this.saveTimer) {
+      this.saveTimer = setTimeout(() => this.saveNow(), SAVE_DELAY_MS);
+    }
+  }
+
+  saveNow(): void {
+    if (this.saveTimer) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
+    this.post({ type: 'saveState', json: serialize(this.threads) });
+  }
+}

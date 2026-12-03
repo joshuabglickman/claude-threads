@@ -9,3 +9,12 @@ out/
 # Plugin signing keys
 *.pem
 *.crt
+
+# npm / shared web UI / VS Code extension
+node_modules/
+webview/dist/
+webview/dist-test/
+vscode/dist/
+vscode/media/webview/
+vscode/LICENSE
+*.vsix

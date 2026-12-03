@@ -12,7 +12,7 @@
           status, elapsed time and what each thread is doing right now</li>
       <li><b>Cancel</b> any running thread with one click, including the shell commands it started</li>
       <li><b>Edit an earlier message and re-run</b> the conversation from exactly that point</li>
-      <li>Per-thread model and permission mode, cost per reply and per thread, <i>Open</i> and <i>Diff</i> links
+      <li>Per-thread model and permission mode, <i>Open</i> and <i>Diff</i> links
           for file edits, and <i>Ask Claude About This</i> for the editor selection (Ctrl+Alt+K)</li>
       <li>Threads are saved with the project and survive IDE restarts</li>
     </ul>

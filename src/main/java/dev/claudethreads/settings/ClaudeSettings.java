@@ -1,6 +1,8 @@
 package dev.claudethreads.settings;
 
 import com.intellij.execution.configurations.PathEnvironmentVariableUtil;
+import com.intellij.openapi.Disposable;
+import com.intellij.openapi.util.Disposer;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.components.PersistentStateComponent;
 import com.intellij.openapi.components.State;
@@ -10,6 +12,8 @@ import com.intellij.openapi.util.text.StringUtil;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.File;
+import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 @State(name = "ClaudeThreadsSettings", storages = @Storage("claude-threads.xml"))
 public final class ClaudeSettings implements PersistentStateComponent<ClaudeSettings.Data> {
@@ -23,9 +27,20 @@ public final class ClaudeSettings implements PersistentStateComponent<ClaudeSett
     }
 
     private Data data = new Data();
+    private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
 
     public static ClaudeSettings getInstance() {
         return ApplicationManager.getApplication().getService(ClaudeSettings.class);
+    }
+
+    /** Called after the settings page applies changes, until {@code parent} is disposed. */
+    public void addChangeListener(Runnable listener, Disposable parent) {
+        changeListeners.add(listener);
+        Disposer.register(parent, () -> changeListeners.remove(listener));
+    }
+
+    void fireChanged() {
+        for (Runnable l : changeListeners) l.run();
     }
 
     public Data data() {

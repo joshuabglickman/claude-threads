@@ -1,5 +1,4 @@
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
-import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
     id("java")
@@ -26,11 +25,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("junit:junit:4.13.2")
-    // The platform test framework is compiled against JUnit 5's API, so it must be on the test runtime classpath.
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-api:5.10.2")
     intellijPlatform {
-        testFramework(TestFrameworkType.Platform)
         pluginVerifier()
         if (localIdePath != null) {
             local(localIdePath)
@@ -78,8 +73,36 @@ intellijPlatform {
     }
 }
 
-tasks.test {
-    // The UI smoke test runs real Claude processes; only run it when asked: ./gradlew test -PliveClaude
-    onlyIf { project.hasProperty("liveClaude") }
-    systemProperty("claudeThreads.screenshotDir", layout.buildDirectory.dir("screenshots").get().asFile.absolutePath)
+// ---------------------------------------------------------------------------------------------------- shared web UI
+// The chat UI lives in webview/ (TypeScript) and is shared with the VS Code extension in vscode/. Build it with npm
+// and put webview.js / webview.css into the plugin jar under /webview.
+
+val isWindows = System.getProperty("os.name").lowercase().contains("windows")
+val npm = if (isWindows) "npm.cmd" else "npm"
+val webviewDir = layout.projectDirectory.dir("webview")
+
+val npmInstall by tasks.registering(Exec::class) {
+    description = "Installs the npm dependencies of the shared web UI."
+    workingDir = projectDir
+    commandLine(npm, "install", "--no-audit", "--no-fund")
+    inputs.files("package.json", "webview/package.json", "vscode/package.json")
+    outputs.file("node_modules/.package-lock.json") // npm rewrites this on every install
+}
+
+val buildWebview by tasks.registering(Exec::class) {
+    description = "Bundles the shared web UI (webview/) with esbuild."
+    dependsOn(npmInstall)
+    workingDir = webviewDir.asFile
+    commandLine(npm, "run", "build")
+    inputs.dir(webviewDir.dir("src"))
+    inputs.file(webviewDir.file("build.mjs"))
+    outputs.dir(webviewDir.dir("dist"))
+}
+
+tasks.processResources {
+    dependsOn(buildWebview)
+    from(webviewDir.dir("dist")) {
+        include("webview.js", "webview.css")
+        into("webview")
+    }
 }
