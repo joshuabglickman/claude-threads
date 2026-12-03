@@ -58,7 +58,7 @@ One-time steps (only you can do these):
 1. **Make the GitHub repo public.** The plugin page links to it, and reviewers need to be able to open it.
 2. Sign in at <https://plugins.jetbrains.com>, accept the developer agreement, and set up your vendor profile.
 3. **Upload the first version by hand:** run `./gradlew buildPlugin`, then choose *Upload plugin* and pick the zip from
-   `build/distributions/`. Choose a license (e.g. MIT, and add a `LICENSE` file to the repo) and a category. JetBrains reviews it
+   `build/distributions/`. Choose **MIT** as the license (see `LICENSE`) and pick a category. JetBrains reviews it
    by hand, which usually takes 1–2 business days.
 4. **Create a signing certificate:**
    ```
@@ -77,3 +77,6 @@ After that, every push to `master` publishes a new version (`0.1.<commit count>`
 instead, set the same four environment variables and run `./gradlew publishPlugin`.
 
 `./gradlew verifyPlugin` checks compatibility with IntelliJ IDEA 2024.2, 2025.3 and 2026.2.
+
+## License
+MIT. See [LICENSE](LICENSE).
