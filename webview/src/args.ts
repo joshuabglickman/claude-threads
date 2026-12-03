@@ -14,13 +14,18 @@ export function buildArgs(thread: ChatThread, turn: Turn, s: Settings): string[]
     '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--include-partial-messages',
     '--permission-prompt-tool', 'stdio',
   ];
-  const mode = (thread.permissionMode || s.defaultPermissionMode || '').trim();
+  const mode = permissionMode(thread, s);
   if (mode && mode !== 'default') args.push('--permission-mode', mode);
   const model = (thread.model || s.defaultModel || '').trim();
   if (model) args.push('--model', model);
   if (turn.parentSessionId) args.push('--resume', turn.parentSessionId, '--fork-session');
   if (s.extraArgs && s.extraArgs.trim()) args.push(...parseArgs(s.extraArgs));
   return args;
+}
+
+/** The permission mode a turn of this thread runs in: the thread's own, else the default from the settings. */
+export function permissionMode(thread: ChatThread, s: Settings): string {
+  return (thread.permissionMode || s.defaultPermissionMode || '').trim();
 }
 
 /** Splits a command line like a shell would: whitespace separates, "double" and 'single' quotes group. */

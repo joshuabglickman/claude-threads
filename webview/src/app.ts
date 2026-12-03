@@ -45,6 +45,25 @@ function show(el: HTMLElement, visible: boolean): void {
   el.hidden = !visible;
 }
 
+/**
+ * "Select All" for the IntelliJ host (which runs it for Ctrl+A and its context menu): the focused text field's text,
+ * else the conversation, rather than the whole page with its thread list and buttons.
+ */
+export function selectAllText(): void {
+  const a = document.activeElement;
+  if (a instanceof HTMLTextAreaElement || (a instanceof HTMLInputElement && /^(text|search|url|email|)$/.test(a.type))) {
+    a.select();
+    return;
+  }
+  const messages = document.querySelector('.messages');
+  const sel = window.getSelection();
+  if (!messages || !sel) return;
+  const range = document.createRange();
+  range.selectNodeContents(messages);
+  sel.removeAllRanges();
+  sel.addRange(range);
+}
+
 // ------------------------------------------------------------------------------------------------ app
 
 /** The whole panel: thread list on the left (a drawer when narrow), selected conversation on the right. */
@@ -602,7 +621,7 @@ function createSegmentView(app: App, thread: ChatThread, s: Segment): SegmentVie
       return questions ? new QuestionView(app, thread, s, s.permission, questions) : new PermissionView(app, thread, s, s.permission);
     }
     case 'TEXT':
-      return new TextView(s);
+      return new TextView(app, s);
     case 'THINKING':
       return new ThinkingView(s);
     case 'TOOL':
@@ -633,13 +652,20 @@ class AutoAllowedView extends SegmentView {
   }
 }
 
+/** A reply from Claude, rendered as Markdown, with a copy button (raw Markdown) shown on hover once it's complete. */
 class TextView extends SegmentView {
-  constructor(s: Segment) {
-    super(s, h('div', 'md'));
+  private readonly body = h('div', 'md');
+  private readonly copyBtn: HTMLButtonElement;
+
+  constructor(app: App, s: Segment) {
+    super(s, h('div', 'reply'));
+    this.copyBtn = iconButton(icons.copy, 'Copy reply (Markdown)', e => app.copy(this.segment.text, e.currentTarget as HTMLElement), 'reply-copy');
+    this.root.append(this.body, this.copyBtn);
   }
 
   protected render(): void {
-    this.root.innerHTML = toHtml(this.segment.text) + (this.segment.complete ? '' : '<span class="caret"></span>');
+    this.body.innerHTML = toHtml(this.segment.text) + (this.segment.complete ? '' : '<span class="caret"></span>');
+    show(this.copyBtn, this.segment.complete && !!this.segment.text.trim());
   }
 }
 

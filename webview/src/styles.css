@@ -417,6 +417,29 @@ textarea { resize: none; }
 .q-arrow { color: var(--ct-muted); }
 .q-summary-answer { font-weight: 600; overflow-wrap: anywhere; min-width: 0; }
 
+/* Claude's reply: Markdown plus a copy button (raw Markdown) in the top-right corner, shown on hover. */
+.reply { position: relative; min-width: 0; }
+.reply-copy {
+  position: absolute;
+  top: -2px;
+  right: 0;
+  width: 22px;
+  height: 22px;
+  opacity: 0;
+  background: var(--ct-bg);
+  color: var(--ct-muted);
+}
+.reply:hover > .reply-copy, .reply-copy:focus-visible, .reply-copy.copied { opacity: 1; }
+.reply-copy:hover { color: var(--ct-fg); }
+/* Keep a leading code block's own "Copy" clear of the reply's copy button. */
+.reply > .md > .code:first-child .code-head { padding-right: 30px; }
+
+/* Text the user may want to copy is selectable; chrome around it is not, so it stays out of copied text. */
+.messages { user-select: text; }
+.card-head, .user-head, .md .code-head, .perm-head, .turn-footer, .detail-label, .perm-actions, button {
+  user-select: none;
+}
+
 /* ------------------------------------------------------------------------------------------ markdown */
 
 .md { overflow-wrap: anywhere; min-width: 0; }
@@ -440,7 +463,8 @@ textarea { resize: none; }
 .md .code-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 8px; color: var(--ct-muted); font-size: 0.85em; }
 .md .code pre { margin: 0; padding: 4px 10px 8px; overflow-x: auto; }
 .md .code pre code { background: none; padding: 0; font-size: 0.92em; white-space: pre; }
-.copy-code { border: none; background: none; color: var(--ct-muted); cursor: pointer; padding: 2px 4px; font-size: 0.95em; border-radius: 3px; }
+.copy-code { border: none; background: none; color: var(--ct-muted); cursor: pointer; padding: 2px 4px; font-size: 0.95em; border-radius: 3px; opacity: 0; }
+.md .code:hover .copy-code, .copy-code:focus-visible, .copy-code.copied { opacity: 1; }
 .copy-code:hover { color: var(--ct-fg); background: var(--ct-hover-bg); }
 .copy-code.copied { color: var(--ct-ok); }
 .md .table-wrap { overflow-x: auto; margin-bottom: 8px; }

@@ -1,4 +1,4 @@
-import { buildArgs } from './args';
+import { buildArgs, permissionMode } from './args';
 import {
   ASK_USER_QUESTION, ChatThread, PermissionDecision, PermissionRequest, Question, Segment, SegmentKind, Turn, isActive,
   newSegment, parseQuestions, touch, uid,
@@ -86,8 +86,9 @@ export class Runner {
   private finished = false;
   private stdinClosed = false;
   /**
-   * Set by "Allow all for this reply": later tool permission requests of this turn are allowed without asking.
-   * Lives on the runner, so it ends with the turn (one runner per turn) and is never saved.
+   * Set by "Allow all for this reply", or from the start in bypassPermissions mode: tool permission requests of this
+   * turn are allowed without asking. Lives on the runner, so it ends with the turn (one runner per turn) and is never
+   * saved.
    */
   private allowAll = false;
 
@@ -98,7 +99,12 @@ export class Runner {
     private readonly host: ProcessHost,
     private readonly changed: () => void,
     private readonly onFinished: (r: Runner) => void,
-  ) {}
+  ) {
+    // In bypassPermissions mode the user never wants a permission prompt. Claude Code still asks for a few checks
+    // that its bypass mode doesn't waive (e.g. some removals); those are allowed here too, like "Allow all".
+    // Questions (AskUserQuestion) are still shown.
+    this.allowAll = permissionMode(thread, settings) === 'bypassPermissions';
+  }
 
   start(): void {
     const turn = this.turn;

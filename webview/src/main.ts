@@ -1,5 +1,5 @@
 import './styles.css';
-import { App } from './app';
+import { App, selectAllText } from './app';
 import { connectHost } from './host';
 import { ThreadStore } from './store';
 
@@ -14,6 +14,8 @@ function applyTheme(vars: Record<string, string> | undefined): void {
 }
 
 document.body.classList.add(`host-${host.kind}`);
+// Called by the IntelliJ host for Select All (see WebviewPanel.runEdit).
+(window as unknown as { __claudeThreadsSelectAll?: () => void }).__claudeThreadsSelectAll = selectAllText;
 
 host.onMessage(m => {
   switch (m.type) {

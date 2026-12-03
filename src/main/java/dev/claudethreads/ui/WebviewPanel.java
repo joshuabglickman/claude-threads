@@ -7,6 +7,13 @@ import com.intellij.diff.requests.SimpleDiffRequest;
 import com.intellij.ide.BrowserUtil;
 import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.actionSystem.ActionManager;
+import com.intellij.openapi.actionSystem.ActionPopupMenu;
+import com.intellij.openapi.actionSystem.ActionUpdateThread;
+import com.intellij.openapi.actionSystem.AnActionEvent;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
+import com.intellij.openapi.actionSystem.IdeActions;
+import com.intellij.openapi.actionSystem.ex.ActionUtil;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.diagnostic.Logger;
@@ -14,6 +21,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.fileEditor.FileEditorManager;
 import com.intellij.openapi.ide.CopyPasteManager;
 import com.intellij.openapi.options.ShowSettingsUtil;
+import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.project.ProjectUtil;
 import com.intellij.openapi.util.Disposer;
@@ -27,6 +35,12 @@ import dev.claudethreads.ProcessBridge;
 import dev.claudethreads.ThreadManager;
 import dev.claudethreads.settings.ClaudeSettings;
 import dev.claudethreads.settings.ClaudeSettingsConfigurable;
+import org.cef.browser.CefBrowser;
+import org.cef.browser.CefFrame;
+import org.cef.callback.CefContextMenuParams;
+import org.cef.callback.CefMenuModel;
+import org.cef.handler.CefContextMenuHandlerAdapter;
+import org.jetbrains.annotations.NotNull;
 
 import javax.swing.*;
 import java.awt.*;
@@ -73,6 +87,7 @@ public final class WebviewPanel extends JPanel implements Disposable {
             return null;
         });
         add(browser.getComponent(), BorderLayout.CENTER);
+        installClipboardSupport();
         browser.loadHTML(html());
 
         ThreadManager.getInstance(project).setInputSink(text -> {
@@ -138,6 +153,147 @@ public final class WebviewPanel extends JPanel implements Disposable {
 
     private void execute(String js) {
         browser.getCefBrowser().executeJavaScript(js, browser.getCefBrowser().getURL(), 0);
+    }
+
+    // ------------------------------------------------------------------------------------------------ clipboard
+
+    /** The browser's editing commands, each tied to the IDE action whose keyboard shortcuts it takes over. */
+    private enum Edit {
+        UNDO(IdeActions.ACTION_UNDO, "Undo"),
+        REDO(IdeActions.ACTION_REDO, "Redo"),
+        CUT(IdeActions.ACTION_CUT, "Cut"),
+        COPY(IdeActions.ACTION_COPY, "Copy"),
+        PASTE(IdeActions.ACTION_PASTE, "Paste"),
+        SELECT_ALL(IdeActions.ACTION_SELECT_ALL, "Select All");
+
+        final String actionId;
+        final String text;
+
+        Edit(String actionId, String text) {
+            this.actionId = actionId;
+            this.text = text;
+        }
+    }
+
+    /**
+     * Makes copy, cut, paste, select-all and undo work in the page.
+     * <p>
+     * Keyboard: the IDE sees key presses before the browser does, and its global $Copy/$Paste/$Undo/... keymap
+     * actions don't know about the page; $Undo even falls back to the project's undo stack and undoes editor changes.
+     * So the browser component registers local actions for the same (user-configured) shortcuts; local actions win
+     * over the keymap, and they run the browser's own editing command.
+     * <p>
+     * Mouse: Chromium's context menu is unreliable in JCEF's default off-screen rendering mode, and in windowed mode
+     * it offers Back/Forward/Print/View Source. It is replaced by an IDE popup with the editing commands.
+     */
+    private void installClipboardSupport() {
+        JComponent target = browser.getComponent();
+        for (Edit edit : Edit.values()) new EditAction(edit, true, true).registerCustomShortcutSet(target, this);
+
+        browser.setProperty(JBCefBrowserBase.Properties.NO_CONTEXT_MENU, Boolean.TRUE);
+        CefContextMenuHandlerAdapter menuHandler = new CefContextMenuHandlerAdapter() {
+            @Override
+            public void onBeforeContextMenu(CefBrowser b, CefFrame frame, CefContextMenuParams params, CefMenuModel model) {
+                model.clear(); // no Chromium menu; ours is shown instead
+                // Read everything now: params are only valid during this callback.
+                int flags = params.getEditStateFlags();
+                boolean editable = params.isEditable();
+                String selection = params.getSelectionText();
+                String link = params.getLinkUrl();
+                int x = params.getXCoord();
+                int y = params.getYCoord();
+                ApplicationManager.getApplication().invokeLater(
+                        () -> showContextMenu(x, y, editable, flags, selection, link), ModalityState.any());
+            }
+        };
+        browser.getJBCefClient().addContextMenuHandler(menuHandler, browser.getCefBrowser());
+        Disposer.register(this, () -> browser.getJBCefClient().removeContextMenuHandler(menuHandler, browser.getCefBrowser()));
+    }
+
+    private void showContextMenu(int x, int y, boolean editable, int flags, String selection, String link) {
+        JComponent target = browser.getComponent();
+        if (project.isDisposed() || !target.isShowing()) return;
+        boolean hasSelection = selection != null && !selection.isEmpty();
+        DefaultActionGroup group = new DefaultActionGroup();
+        if (editable) {
+            group.add(new EditAction(Edit.UNDO, false, can(flags, CefContextMenuParams.EditStateFlags.CM_EDITFLAG_CAN_UNDO)));
+            group.add(new EditAction(Edit.REDO, false, can(flags, CefContextMenuParams.EditStateFlags.CM_EDITFLAG_CAN_REDO)));
+            group.addSeparator();
+            group.add(new EditAction(Edit.CUT, false, hasSelection || can(flags, CefContextMenuParams.EditStateFlags.CM_EDITFLAG_CAN_CUT)));
+        }
+        group.add(new EditAction(Edit.COPY, false, hasSelection || can(flags, CefContextMenuParams.EditStateFlags.CM_EDITFLAG_CAN_COPY)));
+        if (editable) group.add(new EditAction(Edit.PASTE, false, true));
+        if (link != null && !link.isEmpty()) {
+            group.add(new DumbAwareAction("Copy Link Address") {
+                @Override
+                public void actionPerformed(@NotNull AnActionEvent e) {
+                    CopyPasteManager.getInstance().setContents(new StringSelection(link));
+                }
+            });
+        }
+        group.addSeparator();
+        group.add(new EditAction(Edit.SELECT_ALL, false, true));
+        ActionPopupMenu menu = ActionManager.getInstance().createActionPopupMenu("ClaudeThreadsWebviewPopup", group);
+        menu.setTargetComponent(target);
+        menu.getComponent().show(target, x, y);
+    }
+
+    private static boolean can(int flags, int flag) {
+        return (flags & flag) != 0;
+    }
+
+    /** Runs an editing command in the page. Callable from any thread. */
+    private void runEdit(Edit edit) {
+        CefBrowser cef = browser.getCefBrowser();
+        CefFrame frame = cef.getFocusedFrame();
+        if (frame == null) frame = cef.getMainFrame();
+        if (frame == null) return;
+        switch (edit) {
+            case UNDO -> frame.undo();
+            case REDO -> frame.redo();
+            case CUT -> frame.cut();
+            case COPY -> frame.copy();
+            case PASTE -> frame.paste();
+            // In a text field: select its text. Elsewhere: the conversation rather than the whole page (see main.ts).
+            case SELECT_ALL -> frame.executeJavaScript(
+                    "window.__claudeThreadsSelectAll ? window.__claudeThreadsSelectAll() : document.execCommand('selectAll');",
+                    cef.getURL(), 0);
+        }
+    }
+
+    /** An editing command, for the page's keyboard shortcuts or its context menu. */
+    private final class EditAction extends DumbAwareAction {
+        private final Edit edit;
+        private final boolean fromKeyboard;
+        private final boolean enabled;
+
+        EditAction(Edit edit, boolean fromKeyboard, boolean enabled) {
+            this.edit = edit;
+            this.fromKeyboard = fromKeyboard;
+            this.enabled = enabled;
+            // Text, icon and the user's keymap shortcuts of the IDE's own action.
+            if (ActionManager.getInstance().getAction(edit.actionId) != null) ActionUtil.copyFrom(this, edit.actionId);
+            getTemplatePresentation().setText(edit.text);
+        }
+
+        @Override
+        public @NotNull ActionUpdateThread getActionUpdateThread() {
+            return ActionUpdateThread.EDT;
+        }
+
+        @Override
+        public void update(@NotNull AnActionEvent e) {
+            e.getPresentation().setVisible(true);
+            e.getPresentation().setEnabled(enabled);
+        }
+
+        @Override
+        public void actionPerformed(@NotNull AnActionEvent e) {
+            // In windowed (non-OSR) mode Chromium gets the key itself and has already run the command; the IDE only
+            // sees a copy of the key event. The action then just keeps the IDE's global action from also running.
+            if (fromKeyboard && !browser.isOffScreenRendering() && edit != Edit.SELECT_ALL) return;
+            runEdit(edit);
+        }
     }
 
     // ------------------------------------------------------------------------------------------------ messages

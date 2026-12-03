@@ -337,6 +337,55 @@ test('Allow all for this reply also allows requests already waiting in parallel'
   store.cancel(t);
 });
 
+function startInMode(mode: string) {
+  const s = setup();
+  const t = s.store.newThread();
+  t.permissionMode = mode;
+  s.store.send(t, 'commit it');
+  const [spawn] = s.spawns();
+  s.emit(spawn.procId, { type: 'system', subtype: 'init', session_id: 'sm' }, canUseTool('req-1'));
+  return { ...s, t, spawn, procId: spawn.procId };
+}
+
+test('bypassPermissions mode auto-allows tool requests without a prompt, but still asks questions', () => {
+  const { store, sent, t, spawn, procId, emit } = startInMode('bypassPermissions');
+  assert.deepEqual(spawn.args.slice(spawn.args.indexOf('--permission-mode'), spawn.args.indexOf('--permission-mode') + 2),
+    ['--permission-mode', 'bypassPermissions']);
+  assert.deepEqual(controlResponses(sent, procId), [{
+    subtype: 'success',
+    request_id: 'req-1',
+    response: { behavior: 'allow', updatedInput: { command: 'git commit -m "x"' }, toolUseID: 'tu_9' },
+  }]);
+  const seg = t.turns[0].segments.find(s => s.permission?.requestId === 'req-1')!;
+  assert.equal(seg.permission!.decision, 'allow');
+  assert.equal(seg.permission!.auto, true);
+  assert.match(seg.text, /^Auto-allowed: Bash: git commit/);
+  assert.doesNotMatch(t.turns[0].activity!, /Waiting/);
+
+  emit(procId, {
+    type: 'control_request', request_id: 'req-q',
+    request: { subtype: 'can_use_tool', tool_name: 'AskUserQuestion', input: QUESTIONS, tool_use_id: 'tu_q' },
+  });
+  assert.equal(controlResponses(sent, procId).length, 1, 'the question is not auto-answered');
+  const q = t.turns[0].segments.find(s => s.permission?.requestId === 'req-q')!;
+  assert.equal(q.permission!.decision, null);
+  assert.ok(!q.permission!.auto);
+  assert.equal(t.turns[0].activity, 'Waiting for your answer');
+  assert.equal(store.answerQuestions(t, 'req-q', [{ labels: ['SQLite'], other: null }, { labels: ['Auth'], other: null }]), true);
+  assert.equal(controlResponses(sent, procId)[1].response.behavior, 'allow');
+  store.cancel(t);
+});
+
+test('acceptEdits mode still prompts for a Bash request', () => {
+  const { sent, t, procId, store } = startInMode('acceptEdits');
+  assert.equal(controlResponses(sent, procId).length, 0);
+  const seg = t.turns[0].segments.find(s => s.permission?.requestId === 'req-1')!;
+  assert.equal(seg.permission!.decision, null);
+  assert.ok(!seg.permission!.auto);
+  assert.match(t.turns[0].activity!, /Waiting for permission: Bash/);
+  store.cancel(t);
+});
+
 // ------------------------------------------------------------------------------------------ AskUserQuestion
 
 const QUESTIONS = {
