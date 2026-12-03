@@ -1,0 +1,27 @@
+# Changelog
+
+Each commit is a new version. The last number counts commits and goes back to 0 when the first two change. Newest first.
+
+## 0.10.0
+
+- Release notes: this changelog now appears as "What's New" on the JetBrains Marketplace and in the IDE, and on the Changelog tab in VS Code.
+- "Thinking…" no longer appears twice while Claude works. The expandable row stays, and the line under the reply just shows the elapsed time, or what Claude is waiting on.
+- Version numbers now restart at .0 for each new minor version (0.10.0, 0.10.1, …).
+
+## 0.9.0
+
+- **No more permission prompts in "bypassPermissions" mode.** Claude works without stopping to ask, so you can walk away and come back to a finished task. Multiple-choice questions still appear.
+- **Copy and paste work in IntelliJ.** Ctrl+C, Ctrl+V, Cut, Select All, Undo and Redo now work in the chat and the message box, and there's a right-click menu. Ctrl+Z no longer undoes changes in your code by mistake.
+- **Copy buttons** appear when you hover over a reply or a code block.
+
+## 0.7.0
+
+- **One chat UI for IntelliJ and VS Code.** Threads for Claude Code is now also available as a VS Code extension.
+- **Less clutter.** All of Claude's thinking and tool steps for a reply are grouped into one "Thinking…" row that starts collapsed. Click it to see the details.
+- **Permission prompts.** When Claude needs permission, you get Allow, Always allow, Allow all for this reply and Deny buttons, instead of the request just failing.
+- **Clickable answers.** Claude's multiple-choice questions show up as options you can click, with checkboxes when more than one answer is allowed and an "Other" box for your own answer.
+- The cost of each reply is no longer shown.
+
+## 0.1.3
+
+- First release of Threads for Claude Code for IntelliJ.

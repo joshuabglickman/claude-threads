@@ -572,7 +572,13 @@ class TurnView {
     switch (turn.status) {
       case 'QUEUED':
       case 'RUNNING':
-        text = `${turn.activity ?? 'Working…'}  ·  ${formatDuration(Date.now() - (turn.startedAt || Date.now()))}`;
+        {
+          // The collapsed "Thinking…" row already shows what Claude is doing; the footer only adds the elapsed time,
+          // plus the activity when Claude is starting up or waiting on the user.
+          const elapsed = formatDuration(Date.now() - (turn.startedAt || Date.now()));
+          const a = turn.activity ?? '';
+          text = /^(Waiting|Starting)/.test(a) ? `${a}  ·  ${elapsed}` : elapsed;
+        }
         break;
       case 'DONE':
         text = `Done in ${took}`;

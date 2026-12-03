@@ -17,4 +17,5 @@ webview/dist-test/
 vscode/dist/
 vscode/media/webview/
 vscode/LICENSE
+vscode/CHANGELOG.md
 *.vsix
