@@ -1,0 +1,7 @@
+.gradle/
+build/
+out/
+.intellijPlatform/
+.idea/workspace.xml
+.idea/shelf/
+*.log

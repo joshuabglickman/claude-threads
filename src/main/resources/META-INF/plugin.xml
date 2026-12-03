@@ -1,0 +1,34 @@
+<idea-plugin>
+    <id>dev.claudethreads</id>
+    <name>Claude Threads</name>
+    <vendor>claude-threads</vendor>
+    <description><![CDATA[
+    A graphical front end for the Claude Code CLI.
+    <ul>
+      <li>Scrollable chat UI with rendered Markdown, collapsible tool calls, diffs and file links</li>
+      <li>Run many threads in parallel, each with live status, and stop any of them with one click</li>
+      <li>Edit any earlier message and re-run the conversation from that point</li>
+      <li>Threads are saved with the project and survive IDE restarts</li>
+    </ul>
+    Requires the <code>claude</code> CLI to be installed and logged in.
+    ]]></description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="Claude Threads" anchor="right" secondary="false"
+                    icon="/icons/claude.svg"
+                    factoryClass="dev.claudethreads.ui.ClaudeToolWindowFactory"/>
+        <applicationService serviceImplementation="dev.claudethreads.settings.ClaudeSettings"/>
+        <applicationConfigurable parentId="tools" instance="dev.claudethreads.settings.ClaudeSettingsConfigurable"
+                                 id="dev.claudethreads.settings" displayName="Claude Threads"/>
+    </extensions>
+
+    <actions>
+        <action id="ClaudeThreads.AskAboutSelection" class="dev.claudethreads.actions.AskAboutSelectionAction"
+                text="Ask Claude About This" description="Add the selected code to the Claude Threads message box">
+            <add-to-group group-id="EditorPopupMenu" anchor="first"/>
+            <keyboard-shortcut keymap="$default" first-keystroke="ctrl alt K"/>
+        </action>
+    </actions>
+</idea-plugin>
