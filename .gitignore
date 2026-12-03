@@ -5,3 +5,7 @@ out/
 .idea/workspace.xml
 .idea/shelf/
 *.log
+
+# Plugin signing keys
+*.pem
+*.crt

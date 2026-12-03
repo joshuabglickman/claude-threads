@@ -30,8 +30,14 @@ public final class ClaudeSettingsConfigurable implements Configurable {
     @Override
     public JComponent createComponent() {
         cliPath = new TextFieldWithBrowseButton();
-        cliPath.addBrowseFolderListener("Claude CLI", "Path to the claude executable", null,
-                FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor());
+        // Opens the chooser directly: addBrowseFolderListener's 242-compatible overload is scheduled for removal.
+        cliPath.addActionListener(e -> {
+            var descriptor = FileChooserDescriptorFactory.createSingleFileNoJarsDescriptor()
+                    .withTitle("Claude CLI").withDescription("Path to the claude executable");
+            var current = com.intellij.openapi.vfs.LocalFileSystem.getInstance().findFileByPath(cliPath.getText().trim());
+            var chosen = com.intellij.openapi.fileChooser.FileChooser.chooseFile(descriptor, cliPath, null, current);
+            if (chosen != null) cliPath.setText(com.intellij.openapi.util.io.FileUtil.toSystemDependentName(chosen.getPath()));
+        });
         model = new ComboBox<>(MODELS);
         model.setEditable(true);
         permissionMode = new ComboBox<>(PERMISSION_MODES);

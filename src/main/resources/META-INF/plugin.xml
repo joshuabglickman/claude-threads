@@ -1,16 +1,25 @@
 <idea-plugin>
-    <id>dev.claudethreads</id>
-    <name>Claude Threads</name>
-    <vendor>claude-threads</vendor>
+    <id>io.github.joshuabglickman.claude-code-threads</id>
+    <name>Threads for Claude Code</name>
+    <vendor url="https://github.com/joshuabglickman/claude-threads">joshuabglickman</vendor>
     <description><![CDATA[
-    A graphical front end for the Claude Code CLI.
+    <p>A graphical chat panel for the <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> CLI,
+    built for running several conversations at once.</p>
     <ul>
-      <li>Scrollable chat UI with rendered Markdown, collapsible tool calls, diffs and file links</li>
-      <li>Run many threads in parallel, each with live status, and stop any of them with one click</li>
-      <li>Edit any earlier message and re-run the conversation from that point</li>
+      <li><b>Graphical, scrollable chat</b> with rendered Markdown (headings, lists, tables, code blocks) and
+          collapsible tool-call cards showing each call's input and output</li>
+      <li><b>Parallel threads</b>: every thread runs its own Claude Code process; the thread list shows live
+          status, elapsed time and what each thread is doing right now</li>
+      <li><b>Cancel</b> any running thread with one click, including the shell commands it started</li>
+      <li><b>Edit an earlier message and re-run</b> the conversation from exactly that point</li>
+      <li>Per-thread model and permission mode, cost per reply and per thread, <i>Open</i> and <i>Diff</i> links
+          for file edits, and <i>Ask Claude About This</i> for the editor selection (Ctrl+Alt+K)</li>
       <li>Threads are saved with the project and survive IDE restarts</li>
     </ul>
-    Requires the <code>claude</code> CLI to be installed and logged in.
+    <p>Requires the <code>claude</code> CLI to be installed and signed in. Configure it under
+    <i>Settings | Tools | Claude Threads</i>.</p>
+    <p><small>This is an independent, community-made plugin. It is not affiliated with, endorsed by, or
+    sponsored by Anthropic. Claude and Claude Code are trademarks of Anthropic, PBC.</small></p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
