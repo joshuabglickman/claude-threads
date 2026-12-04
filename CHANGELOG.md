@@ -2,6 +2,11 @@
 
 Each commit is a new version. The last number counts commits and goes back to 0 when the first two change. Newest first.
 
+## 0.10.2
+
+- The expandable "Thinking…" row is now the only progress indicator while Claude works. The separate "Thinking…" line under the reply is gone; that line now appears only when the reply is finished, for example "Done in 1:05".
+- When Claude stops to ask for permission or to ask you a question, the row says so, for example "Waiting for permission: Bash · 0:42", instead of looking stuck on "Thinking…".
+
 ## 0.10.1
 
 - Only one spinner while Claude works. The "Thinking…" row now shows the elapsed time on the same line, for example "Thinking… · 0:42".
