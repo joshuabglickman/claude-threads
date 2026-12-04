@@ -560,25 +560,27 @@ class TurnView {
       }
     }
     for (const v of this.views) v.sync();
-    for (const g of this.groups) g.sync();
+    // While Claude works, one place shows the spinner and the elapsed time: the running "Thinking…" row if there is
+    // one, otherwise the footer.
+    const live = turn.status === 'QUEUED' || turn.status === 'RUNNING';
+    const elapsed = formatDuration(Date.now() - (turn.startedAt || Date.now()));
+    let groupRunning = false;
+    for (const g of this.groups) if (g.sync(live ? elapsed : null)) groupRunning = true;
     show(this.segs, this.views.length > 0);
-    this.syncFooter();
+    this.syncFooter(live && groupRunning);
   }
 
-  private syncFooter(): void {
+  private syncFooter(hidden: boolean): void {
     const turn = this.turn;
+    show(this.footer, !hidden);
+    if (hidden) return;
     const took = formatDuration(turn.finishedAt - turn.startedAt);
     let text: string;
     switch (turn.status) {
       case 'QUEUED':
       case 'RUNNING':
-        {
-          // The collapsed "Thinking…" row already shows what Claude is doing; the footer only adds the elapsed time,
-          // plus the activity when Claude is starting up or waiting on the user.
-          const elapsed = formatDuration(Date.now() - (turn.startedAt || Date.now()));
-          const a = turn.activity ?? '';
-          text = /^(Waiting|Starting)/.test(a) ? `${a}  ·  ${elapsed}` : elapsed;
-        }
+        // Only shown when no "Thinking…" row is running (see sync), so this is the one spinner on screen.
+        text = `${turn.activity ?? 'Working…'}  ·  ${formatDuration(Date.now() - (turn.startedAt || Date.now()))}`;
         break;
       case 'DONE':
         text = `Done in ${took}`;
@@ -1179,8 +1181,11 @@ class ToolGroupView {
     show(this.steps, this.expanded);
   }
 
-  /** Updates the header from the grouped tool segments. */
-  sync(): void {
+  /**
+   * Updates the header from the grouped tool segments. While running, the header shows "Thinking… · <elapsed>" when
+   * `elapsed` is given. Returns whether the group is still running.
+   */
+  sync(elapsed: string | null = null): boolean {
     // Auto-allowed permission traces are shown in the steps but are not steps themselves.
     const steps = this.tools.filter(v => v.segment.kind !== 'PERMISSION');
     const running = steps.some(v =>
@@ -1188,10 +1193,11 @@ class ToolGroupView {
     const error = steps.some(v => v.segment.kind === 'TOOL' && v.segment.toolError);
     // Count tool calls and thoughts that have text; empty thoughts are hidden, so they don't count.
     const n = steps.filter(v => v.segment.kind === 'TOOL' || v.segment.text.trim()).length;
-    setText(this.titleEl, running ? 'Thinking…' : n === 0 ? 'Thought' : `Thought · ${n} ${n === 1 ? 'step' : 'steps'}`);
+    setText(this.titleEl, running ? (elapsed ? `Thinking…  ·  ${elapsed}` : 'Thinking…') : n === 0 ? 'Thought' : `Thought · ${n} ${n === 1 ? 'step' : 'steps'}`);
     setHtml(this.icon, running ? icons.spinner : error ? `<span class="err">${icons.error}</span>` : icons.bulb);
     // Nothing to show if the turn only had empty thoughts.
     show(this.root, running || n > 0 || steps.length < this.tools.length);
+    return running;
   }
 }
 

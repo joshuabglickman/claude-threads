@@ -2,6 +2,10 @@
 
 Each commit is a new version. The last number counts commits and goes back to 0 when the first two change. Newest first.
 
+## 0.10.1
+
+- Only one spinner while Claude works. The "Thinking…" row now shows the elapsed time on the same line, for example "Thinking… · 0:42".
+
 ## 0.10.0
 
 - Release notes: this changelog now appears as "What's New" on the JetBrains Marketplace and in the IDE, and on the Changelog tab in VS Code.
