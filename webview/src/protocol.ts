@@ -42,7 +42,12 @@ export type WebviewMessage =
   | { type: 'showDiff'; path: string | null; before: string; after: string }
   | { type: 'openUrl'; url: string }
   | { type: 'copy'; text: string }
-  | { type: 'openSettings' };
+  | { type: 'openSettings' }
+  /**
+   * Files dropped on the page that the page can't read itself (e.g. dragged from the IDE's file tree, which only
+   * gives their URIs). The host answers with `attachImages` for images and `insertText` with the paths of the rest.
+   */
+  | { type: 'readFiles'; uris: string[] };
 
 /** Host → UI. */
 export type HostMessage =
@@ -58,4 +63,19 @@ export type HostMessage =
   /** The process could not be started. No `exit` follows. */
   | { type: 'spawnError'; procId: string; message: string }
   /** Insert text into the message box (e.g. "Ask Claude about this selection"). */
-  | { type: 'insertText'; text: string };
+  | { type: 'insertText'; text: string }
+  /** Images to attach to the message being written (files dropped on the panel and read by the host). */
+  | { type: 'attachImages'; images: HostImage[] };
+
+/** An image file as read by the host. */
+export interface HostImage {
+  name: string;
+  mediaType: string;
+  /** Base64 file contents. */
+  data: string;
+}
+
+/** Image file extensions the hosts read for `readFiles`, with their media types. */
+export const IMAGE_TYPES: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp',
+};

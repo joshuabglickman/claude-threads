@@ -1,5 +1,5 @@
 import {
-  ChatThread, Turn, continuationSessionId, deserialize, isRunning, makeTitle, newThread, newTurn, serialize,
+  ChatThread, ImageAttachment, Turn, continuationSessionId, deserialize, isRunning, makeTitle, newThread, newTurn, serialize,
 } from './model';
 import { DEFAULT_SETTINGS, HostMessage, Settings, WebviewMessage } from './protocol';
 import { PermissionAnswer, ProcessHost, QuestionPick, Runner } from './runner';
@@ -62,10 +62,11 @@ export class ThreadStore {
   }
 
   /** Appends a message to the thread and starts Claude on it. */
-  send(t: ChatThread, text: string): void {
-    if (!text.trim() || isRunning(t)) return;
-    if (t.turns.length === 0) t.title = makeTitle(text);
-    const turn = newTurn(text.trim(), continuationSessionId(t));
+  send(t: ChatThread, text: string, images: ImageAttachment[] = []): void {
+    images = images.filter(i => i.data);
+    if ((!text.trim() && images.length === 0) || isRunning(t)) return;
+    if (t.turns.length === 0) t.title = makeTitle(text.trim() ? text : images.length === 1 ? 'Image' : `${images.length} images`);
+    const turn = newTurn(text.trim(), continuationSessionId(t), images);
     t.turns.push(turn);
     this.start(t, turn);
   }
@@ -75,12 +76,15 @@ export class ThreadStore {
    * state that existed right before that message was originally sent.
    */
   editAndResend(t: ChatThread, turnIndex: number, newText: string): void {
-    if (!newText.trim() || turnIndex < 0 || turnIndex >= t.turns.length) return;
+    if (turnIndex < 0 || turnIndex >= t.turns.length) return;
+    // The message's images are sent again, if they are still in memory (see ImageAttachment.data).
+    const images = t.turns[turnIndex].images.filter(i => i.data);
+    if (!newText.trim() && images.length === 0) return;
     this.cancel(t);
     const parent = t.turns[turnIndex].parentSessionId;
     t.turns.length = turnIndex;
     if (turnIndex === 0) t.title = makeTitle(newText);
-    const turn = newTurn(newText.trim(), parent);
+    const turn = newTurn(newText.trim(), parent, images);
     t.turns.push(turn);
     this.start(t, turn);
   }

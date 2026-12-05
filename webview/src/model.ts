@@ -97,9 +97,25 @@ export interface Segment {
   revision: number;
 }
 
+/** An image attached to a user message (pasted or dropped into the message box). */
+export interface ImageAttachment {
+  name: string;
+  /** image/png, image/jpeg, image/gif or image/webp. */
+  mediaType: string;
+  /**
+   * Base64 image sent to Claude. Not persisted (it would bloat the IDE's workspace storage), so it is null for
+   * messages loaded from an earlier IDE session; Claude's session history still has the image.
+   */
+  data: string | null;
+  /** Small data: URL preview, persisted so the message still shows the picture. */
+  thumb: string;
+}
+
 /** A user message and everything Claude did in response to it. */
 export interface Turn {
   userText: string;
+  /** Images sent with the message, in order. */
+  images: ImageAttachment[];
   /** Session this turn resumed from (null for the first turn). Editing this turn forks from here again. */
   parentSessionId: string | null;
   /** Session produced by this turn (a fork of the parent), used to continue the conversation. */
@@ -136,9 +152,9 @@ export function touch(s: Segment): void {
   s.revision++;
 }
 
-export function newTurn(userText: string, parentSessionId: string | null): Turn {
+export function newTurn(userText: string, parentSessionId: string | null, images: ImageAttachment[] = []): Turn {
   return {
-    userText, parentSessionId, sessionId: null, segments: [], status: 'QUEUED',
+    userText, images, parentSessionId, sessionId: null, segments: [], status: 'QUEUED',
     startedAt: 0, finishedAt: 0, costUsd: 0, activity: null,
   };
 }
@@ -181,7 +197,14 @@ export function uid(): string {
 const TRANSIENT = new Set(['revision', 'activity']);
 
 export function serialize(threads: ChatThread[]): string {
-  return JSON.stringify(threads, (k, v) => (TRANSIENT.has(k) ? undefined : v));
+  return JSON.stringify(threads, function (this: unknown, k, v) {
+    if (TRANSIENT.has(k)) return undefined;
+    // A turn's images keep only their name, type and thumbnail (see ImageAttachment.data).
+    if (k === 'images' && this && typeof this === 'object' && 'userText' in this && Array.isArray(v)) {
+      return (v as ImageAttachment[]).map(i => ({ name: i.name, mediaType: i.mediaType, thumb: i.thumb }));
+    }
+    return v;
+  });
 }
 
 /** Parses saved threads; turns that were still running when the IDE closed are marked interrupted. */
@@ -214,6 +237,7 @@ export function deserialize(json: string | null | undefined): ChatThread[] {
         startedAt: num(rt.startedAt),
         finishedAt: num(rt.finishedAt),
         costUsd: num(rt.costUsd),
+        images: loadImages(rt.images),
       };
       for (const rs of Array.isArray(rt.segments) ? rt.segments : []) {
         if (!rs || typeof rs !== 'object') continue;
@@ -239,6 +263,13 @@ export function deserialize(json: string | null | undefined): ChatThread[] {
     out.push(t);
   }
   return out;
+}
+
+function loadImages(v: unknown): ImageAttachment[] {
+  if (!Array.isArray(v)) return [];
+  return v.filter(i => i && typeof i === 'object').map(i => ({
+    name: str(i.name), mediaType: str(i.mediaType), data: null, thumb: str(i.thumb).startsWith('data:image/') ? str(i.thumb) : '',
+  }));
 }
 
 const DECISIONS: readonly string[] = ['allow', 'allowAlways', 'deny', 'cancelled'];

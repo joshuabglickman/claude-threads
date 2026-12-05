@@ -5,6 +5,7 @@ import com.intellij.diff.DiffContentFactory;
 import com.intellij.diff.DiffManager;
 import com.intellij.diff.requests.SimpleDiffRequest;
 import com.intellij.ide.BrowserUtil;
+import com.intellij.ide.dnd.FileCopyPasteUtil;
 import com.intellij.ide.ui.LafManagerListener;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.ActionManager;
@@ -44,7 +45,20 @@ import org.jetbrains.annotations.NotNull;
 
 import javax.swing.*;
 import java.awt.*;
+import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
+import java.awt.datatransfer.Transferable;
+import java.awt.dnd.DnDConstants;
+import java.awt.dnd.DropTarget;
+import java.awt.dnd.DropTargetAdapter;
+import java.awt.dnd.DropTargetDragEvent;
+import java.awt.dnd.DropTargetDropEvent;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.nio.file.Files;
+import java.util.Base64;
+import java.util.Locale;
+import javax.imageio.ImageIO;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -88,6 +102,7 @@ public final class WebviewPanel extends JPanel implements Disposable {
         });
         add(browser.getComponent(), BorderLayout.CENTER);
         installClipboardSupport();
+        installDropSupport();
         browser.loadHTML(html());
 
         ThreadManager.getInstance(project).setInputSink(text -> {
@@ -294,6 +309,137 @@ public final class WebviewPanel extends JPanel implements Disposable {
             if (fromKeyboard && !browser.isOffScreenRendering() && edit != Edit.SELECT_ALL) return;
             runEdit(edit);
         }
+    }
+
+    // ------------------------------------------------------------------------------------------------ drag and drop
+
+    /** Image file extensions attached as images, with their media types (same list as IMAGE_TYPES in protocol.ts). */
+    private static final Map<String, String> IMAGE_TYPES = Map.of(
+            "png", "image/png", "jpg", "image/jpeg", "jpeg", "image/jpeg", "gif", "image/gif", "webp", "image/webp",
+            "bmp", "image/bmp");
+    /** Bigger dropped images are inserted as paths instead (the page scales attached images down anyway). */
+    private static final long MAX_DROPPED_IMAGE_BYTES = 30L * 1024 * 1024;
+
+    /**
+     * Dropping files on the panel attaches images to the message and inserts the paths of other files.
+     * <p>
+     * In JCEF's off-screen rendering mode (the default) the page doesn't get OS drops, and files dragged from the
+     * Project view are Swing drags either way, so the drop is handled here and sent to the page. In windowed mode
+     * Chromium owns the native window and handles OS drops itself (see initDrop in app.ts).
+     */
+    private void installDropSupport() {
+        if (!browser.isOffScreenRendering()) return;
+        new DropTarget(browser.getComponent(), DnDConstants.ACTION_COPY, new DropTargetAdapter() {
+            @Override
+            public void dragEnter(DropTargetDragEvent e) {
+                accept(e);
+            }
+
+            @Override
+            public void dragOver(DropTargetDragEvent e) {
+                accept(e);
+            }
+
+            private void accept(DropTargetDragEvent e) {
+                if (FileCopyPasteUtil.isFileListFlavorAvailable(e.getCurrentDataFlavors())
+                        || e.isDataFlavorSupported(DataFlavor.imageFlavor)) {
+                    e.acceptDrag(DnDConstants.ACTION_COPY);
+                } else {
+                    e.rejectDrag();
+                }
+            }
+
+            @Override
+            public void drop(DropTargetDropEvent e) {
+                e.acceptDrop(DnDConstants.ACTION_COPY);
+                Transferable t = e.getTransferable();
+                List<File> files = FileCopyPasteUtil.getFileList(t);
+                Image image = null;
+                if (files == null && t.isDataFlavorSupported(DataFlavor.imageFlavor)) {
+                    try {
+                        image = (Image) t.getTransferData(DataFlavor.imageFlavor);
+                    } catch (Exception ex) {
+                        LOG.info("Could not read the dropped image", ex);
+                    }
+                }
+                e.dropComplete(files != null || image != null);
+                Image dropped = image;
+                // Read the files off the UI thread; the transfer data itself is only valid during the drop.
+                ApplicationManager.getApplication().executeOnPooledThread(() -> {
+                    if (files != null) attachFiles(files);
+                    else if (dropped != null) attachImage(dropped);
+                });
+            }
+        }, true);
+    }
+
+    private void attachFiles(List<File> files) {
+        JsonArray images = new JsonArray();
+        List<String> paths = new ArrayList<>();
+        for (File f : files) {
+            String name = f.getName();
+            int dot = name.lastIndexOf('.');
+            String mediaType = dot < 0 ? null : IMAGE_TYPES.get(name.substring(dot + 1).toLowerCase(Locale.ROOT));
+            if (mediaType != null && f.isFile() && f.length() <= MAX_DROPPED_IMAGE_BYTES) {
+                try {
+                    images.add(image(name, mediaType, Files.readAllBytes(f.toPath())));
+                    continue;
+                } catch (IOException ex) {
+                    LOG.info("Could not read " + f, ex);
+                }
+            }
+            paths.add(displayPath(f));
+        }
+        if (!images.isEmpty()) postImages(images);
+        if (!paths.isEmpty()) {
+            JsonObject m = new JsonObject();
+            m.addProperty("type", "insertText");
+            m.addProperty("text", String.join(" ", paths) + " ");
+            post(m);
+        }
+    }
+
+    /** An image dragged from somewhere that offers pixels rather than a file (e.g. some browsers). */
+    private void attachImage(Image img) {
+        try {
+            BufferedImage b = new BufferedImage(Math.max(1, img.getWidth(null)), Math.max(1, img.getHeight(null)), BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = b.createGraphics();
+            g.drawImage(img, 0, 0, null);
+            g.dispose();
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(b, "png", out);
+            JsonArray images = new JsonArray();
+            images.add(image("dropped-image.png", "image/png", out.toByteArray()));
+            postImages(images);
+        } catch (IOException ex) {
+            LOG.info("Could not encode the dropped image", ex);
+        }
+    }
+
+    private static JsonObject image(String name, String mediaType, byte[] bytes) {
+        JsonObject i = new JsonObject();
+        i.addProperty("name", name);
+        i.addProperty("mediaType", mediaType);
+        i.addProperty("data", Base64.getEncoder().encodeToString(bytes));
+        return i;
+    }
+
+    private void postImages(JsonArray images) {
+        JsonObject m = new JsonObject();
+        m.addProperty("type", "attachImages");
+        m.add("images", images);
+        post(m);
+    }
+
+    /** Project-relative (with forward slashes) when inside the project, else absolute. */
+    private String displayPath(File f) {
+        String base = project.getBasePath();
+        String abs = f.getAbsolutePath();
+        if (base != null) {
+            String b = new File(base).getAbsolutePath();
+            if (abs.startsWith(b + File.separator)) return abs.substring(b.length() + 1).replace(File.separatorChar, '/');
+        }
+        return abs;
     }
 
     // ------------------------------------------------------------------------------------------------ messages

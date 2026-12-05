@@ -274,6 +274,8 @@ textarea { resize: none; }
 .user-card:hover .user-head .icon-btn, .user-head .icon-btn:focus-visible { opacity: 1; }
 .who { font-weight: 600; }
 .user-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.user-images { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.user-images img { max-height: 96px; max-width: 160px; border-radius: 4px; border: 1px solid var(--ct-border); object-fit: contain; background: var(--ct-input-bg); }
 .edit-input { width: 100%; padding: 6px; margin: 4px 0; resize: vertical; }
 .edit-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 
@@ -488,3 +490,10 @@ textarea { resize: none; }
 .composer-input { width: 100%; min-height: 60px; max-height: 40vh; padding: 6px 8px; resize: vertical; }
 .composer-actions { display: flex; align-items: center; gap: 6px; }
 #app.narrow .composer-actions .hint { display: none; }
+.composer.drop-target { outline: 2px dashed var(--ct-focus); outline-offset: -4px; }
+.attachments { display: flex; flex-wrap: wrap; gap: 6px; }
+.attachment { position: relative; height: 56px; border: 1px solid var(--ct-border); border-radius: 4px; overflow: hidden; background: var(--ct-input-bg); }
+.attachment img { height: 100%; max-width: 120px; object-fit: contain; display: block; }
+.attachment .remove { position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; padding: 0; border-radius: 50%; background: var(--ct-bg); opacity: 0.85; }
+.attachment .remove:hover { opacity: 1; }
+.attach-note { color: var(--ct-warn); font-size: 0.9em; }

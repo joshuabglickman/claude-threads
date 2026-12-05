@@ -42,6 +42,9 @@ host.onMessage(m => {
       if (app) app.insertText(m.text);
       else pendingInserts.push(m.text);
       break;
+    case 'attachImages':
+      app?.attachHostImages(m.images);
+      break;
     default:
       store.handleHostMessage(m);
   }

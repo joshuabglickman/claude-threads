@@ -2,6 +2,13 @@
 
 Each commit is a new version. The last number counts commits and goes back to 0 when the first two change. Newest first.
 
+## 0.10.4
+
+- You can now send images to Claude. Paste a screenshot or copied image into the message box, or drag image files onto the panel, including from the IDE's file tree. They appear as thumbnails above the box; click × to remove one. A message can be just an image.
+- Large images are shrunk to the size Claude actually uses before they're sent.
+- Dropping a file that isn't an image inserts its path into the message instead.
+- Sent messages show their images as thumbnails. After restarting the IDE, only the thumbnails are kept: Claude still remembers the image in follow-ups, but if you edit and resend that message, attach the image again.
+
 ## 0.10.3
 
 - When Claude offers you a choice, such as two ways to proceed, it now asks with clickable options instead of a plain-text list you had to answer by typing. If you set your own `--append-system-prompt` under Extra arguments, it is kept.

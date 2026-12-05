@@ -525,3 +525,35 @@ test('turns ask Claude to use AskUserQuestion, merged with a user --append-syste
   assert.equal(args[args.indexOf('--append-system-prompt') + 1], GUI_PROMPT + '\n\nBe terse.');
   assert.ok(args.includes('--debug'));
 });
+
+test('images are sent as image blocks before the text, kept for edit-and-resend, and saved without their data', () => {
+  const { store, spawns, emit } = setup();
+  const t = store.newThread();
+  const img = { name: 'shot.png', mediaType: 'image/png', data: 'AAAA', thumb: 'data:image/webp;base64,BBBB' };
+  store.send(t, 'what is this?', [img]);
+  const content = JSON.parse(spawns()[0].stdin).message.content;
+  assert.deepEqual(content, [
+    { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAAA' } },
+    { type: 'text', text: 'what is this?' },
+  ]);
+  emit(spawns()[0].procId, ...turnEvents('s1', 'ok'));
+
+  store.editAndResend(t, 0, 'and now?');
+  assert.equal(JSON.parse(spawns()[1].stdin).message.content[0].source.data, 'AAAA');
+
+  const saved = JSON.parse(serialize([t]));
+  assert.deepEqual(saved[0].turns[0].images, [{ name: 'shot.png', mediaType: 'image/png', thumb: img.thumb }]);
+  const loaded = deserialize(serialize([t]))[0].turns[0];
+  assert.deepEqual(loaded.images, [{ name: 'shot.png', mediaType: 'image/png', data: null, thumb: img.thumb }]);
+});
+
+test('a message can be only images; without images the content stays a plain string', () => {
+  const { store, spawns } = setup();
+  const t = store.newThread();
+  store.send(t, '   ', [{ name: 'a.png', mediaType: 'image/png', data: 'AAAA', thumb: '' }]);
+  assert.equal(t.title, 'Image');
+  assert.deepEqual(JSON.parse(spawns()[0].stdin).message.content.map((b: { type: string }) => b.type), ['image']);
+  const t2 = store.newThread();
+  store.send(t2, 'hello');
+  assert.equal(JSON.parse(spawns()[1].stdin).message.content, 'hello');
+});

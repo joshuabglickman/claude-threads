@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { basename, isAbsolute, join } from 'node:path';
 import * as vscode from 'vscode';
-import type { HostMessage, Settings, WebviewMessage } from '../../webview/src/protocol';
+import { IMAGE_TYPES } from '../../webview/src/protocol';
+import type { HostImage, HostMessage, Settings, WebviewMessage } from '../../webview/src/protocol';
 import { resolveCliPath } from './cli';
 import { ProcessManager } from './processes';
 
@@ -158,7 +159,37 @@ class ThreadsViewProvider implements vscode.WebviewViewProvider, vscode.Disposab
       case 'openSettings':
         openSettings(this.context);
         break;
+      case 'readFiles':
+        await this.readFiles(m.uris);
+        break;
     }
+  }
+
+  /** Files dropped from the Explorer: images are attached to the message, other files are inserted as paths. */
+  private async readFiles(uris: string[]): Promise<void> {
+    const images: HostImage[] = [];
+    const paths: string[] = [];
+    for (const raw of uris) {
+      let uri: vscode.Uri;
+      try {
+        uri = vscode.Uri.parse(raw, true);
+      } catch {
+        continue;
+      }
+      const name = basename(uri.path);
+      const mediaType = IMAGE_TYPES[name.split('.').pop()?.toLowerCase() ?? ''];
+      try {
+        if (mediaType && (await vscode.workspace.fs.stat(uri)).size <= MAX_DROPPED_IMAGE_BYTES) {
+          images.push({ name, mediaType, data: Buffer.from(await vscode.workspace.fs.readFile(uri)).toString('base64') });
+          continue;
+        }
+      } catch {
+        // unreadable: fall back to inserting its path
+      }
+      paths.push(uri.scheme === 'file' ? relativeToWorkspace(uri.fsPath) : uri.toString());
+    }
+    if (images.length) this.post({ type: 'attachImages', images });
+    if (paths.length) this.post({ type: 'insertText', text: paths.join(' ') + ' ' });
   }
 
   private html(webview: vscode.Webview, media: vscode.Uri): string {
@@ -169,7 +200,7 @@ class ThreadsViewProvider implements vscode.WebviewViewProvider, vscode.Disposab
       "default-src 'none'",
       `style-src ${webview.cspSource} 'unsafe-inline'`,
       `script-src 'nonce-${nonce}'`,
-      `img-src ${webview.cspSource} https: data:`,
+      `img-src ${webview.cspSource} https: data: blob:`,
       `font-src ${webview.cspSource}`,
     ].join('; ');
     return `<!DOCTYPE html>
@@ -187,6 +218,14 @@ class ThreadsViewProvider implements vscode.WebviewViewProvider, vscode.Disposab
 </body>
 </html>`;
   }
+}
+
+/** Bigger dropped images are inserted as paths instead (the page scales attached images down to ~1.5k pixels). */
+const MAX_DROPPED_IMAGE_BYTES = 30 * 1024 * 1024;
+
+/** Workspace-relative when inside the workspace, else unchanged. */
+function relativeToWorkspace(path: string): string {
+  return vscode.workspace.asRelativePath(path, false);
 }
 
 /** Read-only documents for the before/after sides of a diff. */

@@ -1,12 +1,13 @@
 import { formatDuration, formatWhen } from './format';
 import type { Host } from './host';
 import { icons } from './icons';
+import { base64ToBlob, prepareImage } from './images';
 import { esc, toHtml } from './markdown';
 import {
-  ASK_USER_QUESTION, ChatThread, PermissionRequest, Question, QuestionOption, Segment, Turn, isRunning, lastTurn,
+  ASK_USER_QUESTION, ChatThread, ImageAttachment, PermissionRequest, Question, QuestionOption, Segment, Turn, isRunning, lastTurn,
   parseQuestions,
 } from './model';
-import { MODELS, PERMISSION_MODES, WebviewMessage } from './protocol';
+import { HostImage, MODELS, PERMISSION_MODES, WebviewMessage } from './protocol';
 import type { PermissionAnswer, QuestionPick } from './runner';
 import type { ThreadStore } from './store';
 
@@ -43,6 +44,21 @@ function setHtml(el: HTMLElement, s: string): void {
 
 function show(el: HTMLElement, visible: boolean): void {
   el.hidden = !visible;
+}
+
+/** Image files in a paste or drop. */
+function imageFiles(dt: DataTransfer): File[] {
+  const out: File[] = [];
+  for (const item of Array.from(dt.items)) {
+    if (item.kind !== 'file' || !item.type.startsWith('image/')) continue;
+    const f = item.getAsFile();
+    if (f) out.push(f);
+  }
+  return out;
+}
+
+function ext(mediaType: string): string {
+  return (mediaType.split('/')[1] || 'png').replace('jpeg', 'jpg');
 }
 
 /**
@@ -90,6 +106,10 @@ export class App {
   private readonly messages = h('div', 'messages');
   private readonly emptyState = h('div', 'empty-state');
   private readonly input = h('textarea', 'composer-input');
+  /** Images attached to the message being written, shown as thumbnails above the message box. */
+  private attachments: ImageAttachment[] = [];
+  private readonly attachStrip = h('div', 'attachments');
+  private readonly composer = h('div', 'composer');
   private readonly sendBtn = h('button', 'btn primary');
   private readonly stopBtn = h('button', 'btn');
 
@@ -150,9 +170,11 @@ export class App {
     this.emptyState.innerHTML = `<div class="empty-logo">${icons.logo}</div><div class="empty-title">Claude Threads</div>`
       + '<div>Type a message below to start a new thread.<br>Each thread runs its own Claude in parallel.</div>';
 
-    const composer = h('div', 'composer');
+    const composer = this.composer;
     this.input.rows = 3;
-    this.input.placeholder = 'Message Claude…';
+    this.input.placeholder = 'Message Claude… (paste or drop images to attach them)';
+    this.input.addEventListener('paste', e => this.onPaste(e));
+    this.initDrop();
     this.input.addEventListener('keydown', e => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
@@ -166,7 +188,8 @@ export class App {
     this.sendBtn.addEventListener('click', () => this.sendInput());
     const actions = h('div', 'composer-actions');
     actions.append(h('span', 'hint', 'Enter to send · Shift+Enter for a new line'), h('span', 'spacer'), this.stopBtn, this.sendBtn);
-    composer.append(this.input, actions);
+    show(this.attachStrip, false);
+    composer.append(this.attachStrip, this.input, actions);
     main.append(header, this.messages, composer);
 
     const scrim = h('div', 'scrim');
@@ -251,9 +274,114 @@ export class App {
     return this.store.answerQuestions(t, requestId, picks);
   }
 
+  // ------------------------------------------------------------------------------------ image attachments
+
+  /** Attaches images to the message being written. Images that can't be read are skipped. */
+  async attachImages(items: { blob: Blob; name: string }[]): Promise<void> {
+    const failed: string[] = [];
+    for (const { blob, name } of items) {
+      try {
+        this.attachments.push(await prepareImage(blob, name));
+      } catch {
+        failed.push(name);
+      }
+      this.renderAttachments();
+    }
+    if (failed.length) this.flashNote(`Couldn't read ${failed.join(', ')} as an image.`);
+    this.input.focus();
+  }
+
+  /** Images read by the host (dropped from the IDE's file tree). */
+  attachHostImages(images: HostImage[]): void {
+    void this.attachImages(images.map(i => ({ blob: base64ToBlob(i.data, i.mediaType), name: i.name })));
+  }
+
+  private renderAttachments(): void {
+    this.attachStrip.innerHTML = '';
+    this.attachments.forEach((a, i) => {
+      const chip = h('div', 'attachment');
+      chip.title = a.name;
+      const img = h('img');
+      img.src = a.thumb;
+      img.alt = a.name;
+      chip.append(img, iconButton(icons.close, `Remove ${a.name}`, () => {
+        this.attachments.splice(i, 1);
+        this.renderAttachments();
+        this.input.focus();
+      }, 'remove'));
+      this.attachStrip.append(chip);
+    });
+    show(this.attachStrip, this.attachments.length > 0);
+  }
+
+  /** A short message in the attachment strip, e.g. why a dropped file wasn't attached. */
+  private flashNote(text: string): void {
+    const note = h('div', 'attach-note');
+    note.textContent = text;
+    this.composer.insertBefore(note, this.attachStrip);
+    setTimeout(() => note.remove(), 5000);
+  }
+
+  /** Pasting a screenshot or a copied image attaches it. Text on the clipboard wins (e.g. cells copied from Excel). */
+  private onPaste(e: ClipboardEvent): void {
+    const dt = e.clipboardData;
+    if (!dt || dt.getData('text/plain')) return;
+    const files = imageFiles(dt);
+    if (files.length === 0) return;
+    e.preventDefault();
+    void this.attachImages(files.map((f, i) => ({ blob: f, name: f.name && f.name !== 'image.png' ? f.name : `pasted-image${files.length > 1 ? '-' + (i + 1) : ''}.${ext(f.type)}` })));
+  }
+
+  /**
+   * Files dropped anywhere on the panel: images are attached. Files the page can't read (dragged from the IDE's
+   * file tree, which only gives their URIs) are read by the host; it attaches images and inserts the other paths.
+   */
+  private initDrop(): void {
+    const isFileDrag = (e: DragEvent) => {
+      const types = Array.from(e.dataTransfer?.types ?? []);
+      return types.includes('Files') || types.includes('text/uri-list') || types.includes('application/vnd.code.uri-list');
+    };
+    let depth = 0;
+    const highlight = (on: boolean) => this.composer.classList.toggle('drop-target', on);
+    this.root.addEventListener('dragenter', e => {
+      if (!isFileDrag(e)) return;
+      depth++;
+      highlight(true);
+    });
+    this.root.addEventListener('dragleave', e => {
+      if (!isFileDrag(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) highlight(false);
+    });
+    this.root.addEventListener('dragover', e => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault(); // allow the drop (and keep the page from navigating to the file)
+      if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+    });
+    this.root.addEventListener('drop', e => {
+      depth = 0;
+      highlight(false);
+      const dt = e.dataTransfer;
+      if (!dt || !isFileDrag(e)) return;
+      e.preventDefault();
+      const all = Array.from(dt.files);
+      const images = all.filter(f => f.type.startsWith('image/'));
+      if (images.length) void this.attachImages(images.map(f => ({ blob: f, name: f.name || `image.${ext(f.type)}` })));
+      const others = all.filter(f => !f.type.startsWith('image/'));
+      if (all.length === 0) {
+        const uris = (dt.getData('application/vnd.code.uri-list') || dt.getData('text/uri-list'))
+          .split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+        if (uris.length) this.host.post({ type: 'readFiles', uris });
+      } else if (others.length) {
+        this.flashNote(`Only images can be attached; ${others.map(f => f.name).join(', ')} ${others.length === 1 ? 'was' : 'were'} skipped.`);
+      }
+    });
+  }
+
   private sendInput(): void {
     const text = this.input.value;
-    if (!text.trim()) return;
+    const images = this.attachments;
+    if (!text.trim() && images.length === 0) return;
     let t = this.selected;
     if (!t || isRunning(t)) {
       // Busy thread: start a parallel one rather than blocking the user.
@@ -261,8 +389,10 @@ export class App {
       t.model = this.modelInput.value.trim();
       t.permissionMode = this.permSelect.value;
     }
-    this.store.send(t, text);
+    this.store.send(t, text, images);
     this.input.value = '';
+    this.attachments = [];
+    this.renderAttachments();
     if (t !== this.selected) this.select(t);
     this.scrollToBottom();
   }
@@ -505,7 +635,23 @@ class TurnView {
     );
     const body = h('div', 'user-text');
     body.textContent = this.turn.userText;
-    this.userCard.append(head, body);
+    show(body, !!this.turn.userText);
+    this.userCard.append(head, ...this.imageRow(), body);
+  }
+
+  /** Thumbnails of the message's images (none if it has none). */
+  private imageRow(): HTMLElement[] {
+    const images = this.turn.images;
+    if (images.length === 0) return [];
+    const row = h('div', 'user-images');
+    for (const a of images) {
+      const img = h('img');
+      img.alt = a.name;
+      img.title = a.data ? a.name : `${a.name} (from an earlier IDE session: not sent again if you edit this message)`;
+      if (a.thumb) img.src = a.thumb;
+      row.append(img);
+    }
+    return [row];
   }
 
   private startEditing(): void {
@@ -513,11 +659,12 @@ class TurnView {
     this.userCard.innerHTML = '';
     const head = h('div', 'user-head');
     head.append(h('span', 'who', 'You'));
+    this.userCard.append(head, ...this.imageRow());
     const area = h('textarea', 'edit-input');
     area.value = this.turn.userText;
     area.rows = Math.min(12, Math.max(3, this.turn.userText.split('\n').length + 1));
     const resend = () => {
-      if (area.value.trim()) this.app.editAndResend(this.thread, this.index, area.value);
+      if (area.value.trim() || this.turn.images.some(i => i.data)) this.app.editAndResend(this.thread, this.index, area.value);
     };
     area.addEventListener('keydown', e => {
       if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -534,7 +681,7 @@ class TurnView {
     cancel.addEventListener('click', () => this.showUserMessage());
     const buttons = h('div', 'edit-actions');
     buttons.append(h('span', 'hint', 'Ctrl+Enter to resend · Esc to cancel'), h('span', 'spacer'), cancel, save);
-    this.userCard.append(head, area, buttons);
+    this.userCard.append(area, buttons);
     area.focus();
     area.setSelectionRange(area.value.length, area.value.length);
   }

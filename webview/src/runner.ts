@@ -1,6 +1,6 @@
 import { buildArgs, permissionMode } from './args';
 import {
-  ASK_USER_QUESTION, ChatThread, PermissionDecision, PermissionRequest, Question, Segment, SegmentKind, Turn, isActive,
+  ASK_USER_QUESTION, ChatThread, ImageAttachment, PermissionDecision, PermissionRequest, Question, Segment, SegmentKind, Turn, isActive,
   newSegment, parseQuestions, touch, uid,
 } from './model';
 import type { Settings } from './protocol';
@@ -112,7 +112,7 @@ export class Runner {
     turn.startedAt = Date.now();
     turn.activity = 'Starting Claude…';
     this.changed();
-    this.host.spawn(this.procId, buildArgs(this.thread, turn, this.settings), userMessageLine(turn.userText));
+    this.host.spawn(this.procId, buildArgs(this.thread, turn, this.settings), userMessageLine(turn.userText, turn.images));
   }
 
   /** Kills the Claude process and everything it spawned (shell commands, subagents…). */
@@ -602,10 +602,16 @@ export function summarizeInput(input: Json | null): string {
 }
 
 /** The user message as a stream-json input line. `origin` marks it as typed by a person. */
-export function userMessageLine(text: string): string {
+export function userMessageLine(text: string, images: ImageAttachment[] = []): string {
+  const sendable = images.filter(i => i.data);
+  // Plain string content when there are no images, as before; otherwise image blocks followed by the text.
+  const content = sendable.length === 0 ? text : [
+    ...sendable.map(i => ({ type: 'image', source: { type: 'base64', media_type: i.mediaType, data: i.data } })),
+    ...(text.trim() ? [{ type: 'text', text }] : []),
+  ];
   return JSON.stringify({
     type: 'user',
-    message: { role: 'user', content: text },
+    message: { role: 'user', content },
     parent_tool_use_id: null,
     session_id: '',
     origin: { kind: 'human' },

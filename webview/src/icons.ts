@@ -14,6 +14,7 @@ export const icons = {
   chevron: svg('<path d="M6 4l4 4-4 4"/>'),
   copy: svg('<rect x="5.5" y="5.5" width="8" height="8" rx="1.2"/><path d="M10.5 3.5V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v6.5a1 1 0 0 0 1 1h.5"/>'),
   edit: svg('<path d="M10.5 2.5l3 3L6 13H3v-3z"/>'),
+  close: svg('<path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/>'),
   menu: svg('<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>'),
   bulb: svg('<path d="M6 13h4M6.5 11h3M8 2a4 4 0 0 0-2.5 7.1c.6.5 1 1.1 1 1.9h3c0-.8.4-1.4 1-1.9A4 4 0 0 0 8 2z"/>'),
   send: svg('<path d="M2.5 8h10M8.5 4l4 4-4 4"/>'),
