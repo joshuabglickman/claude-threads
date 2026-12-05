@@ -5,7 +5,7 @@ import { GUI_PROMPT, buildArgs, parseArgs } from '../src/args';
 import type { ChatThread, Turn } from '../src/model';
 import type { Settings } from '../src/protocol';
 import { inline, toHtml } from '../src/markdown';
-import { deserialize, serialize } from '../src/model';
+import { asksToProceed, deserialize, serialize } from '../src/model';
 import type { WebviewMessage } from '../src/protocol';
 import { ThreadStore } from '../src/store';
 
@@ -556,4 +556,21 @@ test('a message can be only images; without images the content stays a plain str
   const t2 = store.newThread();
   store.send(t2, 'hello');
   assert.equal(JSON.parse(spawns()[1].stdin).message.content, 'hello');
+});
+
+test('asksToProceed spots replies that end by asking for the go-ahead', () => {
+  for (const yes of [
+    'Next up is still the Tel Aviv fix: retry without the country code when the search API rejects it. Should I go ahead?',
+    'Done.\n\nWant me to fix the other two as well?',
+    'I can also add tests. Would you like me to do that?',
+    'Shall I commit it?',
+    'Ready to proceed?**',
+  ]) assert.ok(asksToProceed(yes), yes);
+  for (const no of [
+    'Done. Should I go ahead? No, I already did, and the tests pass.',
+    'Which database do you use?',
+    'Should I use Postgres. It is faster.',
+    'Fixed the bug.',
+    '',
+  ]) assert.ok(!asksToProceed(no), no);
 });

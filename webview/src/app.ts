@@ -4,7 +4,7 @@ import { icons } from './icons';
 import { base64ToBlob, prepareImage } from './images';
 import { esc, toHtml } from './markdown';
 import {
-  ASK_USER_QUESTION, ChatThread, ImageAttachment, PermissionRequest, Question, QuestionOption, Segment, Turn, isRunning, lastTurn,
+  ASK_USER_QUESTION, ChatThread, ImageAttachment, asksToProceed, PermissionRequest, Question, QuestionOption, Segment, Turn, isRunning, lastTurn,
   parseQuestions,
 } from './model';
 import { HostImage, MODELS, PERMISSION_MODES, WebviewMessage } from './protocol';
@@ -260,6 +260,13 @@ export class App {
       feedbackEl.classList.add('copied');
       setTimeout(() => feedbackEl.classList.remove('copied'), 1200);
     }
+  }
+
+  /** Sends a message to the thread, as if typed (used by quick-reply buttons). */
+  reply(t: ChatThread, text: string): void {
+    if (isRunning(t)) return;
+    this.store.send(t, text);
+    this.scrollToBottom();
   }
 
   editAndResend(t: ChatThread, index: number, text: string): void {
@@ -614,12 +621,19 @@ class TurnView {
   private readonly userCard = h('div', 'user-card');
   private readonly segs = h('div', 'segments');
   private readonly footer = h('div', 'turn-footer');
+  /** "Go ahead" under the latest reply when it ends by asking whether to proceed. */
+  private readonly quickReplies = h('div', 'quick-replies');
   private readonly views: SegmentView[] = [];
   private readonly groups: ToolGroupView[] = [];
   private openGroup: ToolGroupView | null = null;
 
   constructor(private readonly app: App, private readonly thread: ChatThread, readonly turn: Turn, private readonly index: number) {
-    this.root.append(this.userCard, this.segs, this.footer);
+    const goAhead = h('button', 'btn primary', 'Go ahead');
+    goAhead.title = 'Reply "Go ahead"';
+    goAhead.addEventListener('click', () => this.app.reply(this.thread, 'Go ahead.'));
+    this.quickReplies.append(goAhead);
+    show(this.quickReplies, false);
+    this.root.append(this.userCard, this.segs, this.quickReplies, this.footer);
     this.showUserMessage();
   }
 
@@ -724,6 +738,8 @@ class TurnView {
     for (const g of this.groups) g.sync(live ? `${label}  ·  ${elapsed}` : null, busy && g === this.openGroup);
     show(this.segs, this.groups.some(g => !g.root.hidden) || this.views.length > 0);
     this.syncFooter(live);
+    const reply = turn.segments.filter(s => s.kind === 'TEXT').pop()?.text ?? '';
+    show(this.quickReplies, turn.status === 'DONE' && lastTurn(this.thread) === turn && asksToProceed(reply));
   }
 
   private syncFooter(hidden: boolean): void {

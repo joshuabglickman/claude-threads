@@ -177,6 +177,18 @@ export function continuationSessionId(t: ChatThread): string | null {
   return last.sessionId ?? last.parentSessionId;
 }
 
+/**
+ * Whether a reply ends by asking for the go-ahead ("Should I go ahead?", "Want me to fix it?"), so the UI can offer
+ * a one-click "Go ahead". Only the last sentence counts, and it has to be a question.
+ */
+export function asksToProceed(reply: string): boolean {
+  const text = reply.trim().replace(/[*_`\s]+$/, '');
+  if (!text.endsWith('?')) return false;
+  // The last sentence: after the last line break or sentence end before the final "?".
+  const last = text.slice(0, -1).split(/\n|[.!?](?:\s|$)/).pop() ?? '';
+  return /\b(should|shall|can|may) I\b|\bwant me to\b|\b(would|do) you (like|want) me to\b|\bgo ahead\b|\bproceed\b|\b(ok|okay) (to|if I)\b|\bshall we\b|\bready for me to\b/i.test(last);
+}
+
 export function makeTitle(text: string): string {
   const first = text.trim().split(/\r?\n/)[0] || 'New thread';
   return first.length > 60 ? first.substring(0, 57) + '…' : first;

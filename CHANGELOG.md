@@ -2,6 +2,10 @@
 
 Each commit is a new version. The last number counts commits and goes back to 0 when the first two change. Newest first.
 
+## 0.10.5
+
+- When Claude's reply ends by asking whether to go on ("Should I go ahead?", "Want me to fix it?"), a **Go ahead** button appears under it. Click it to reply "Go ahead." without typing.
+
 ## 0.10.4
 
 - You can now send images to Claude. Paste a screenshot or copied image into the message box, or drag image files onto the panel, including from the IDE's file tree. They appear as thumbnails above the box; click × to remove one. A message can be just an image.
