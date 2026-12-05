@@ -1,7 +1,9 @@
 // Drives the store/runner with a recorded-style stream-json event sequence, without a real `claude` process.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseArgs } from '../src/args';
+import { GUI_PROMPT, buildArgs, parseArgs } from '../src/args';
+import type { ChatThread, Turn } from '../src/model';
+import type { Settings } from '../src/protocol';
 import { inline, toHtml } from '../src/markdown';
 import { deserialize, serialize } from '../src/model';
 import type { WebviewMessage } from '../src/protocol';
@@ -510,4 +512,16 @@ test('markdown escapes HTML and only links safe URLs', () => {
   assert.equal(inline('**bold** and `co*de*`'), '<strong>bold</strong> and <code>co*de*</code>');
   assert.match(toHtml('```js\nlet a = 1 < 2;\n```'), /<pre><code>let a = 1 &lt; 2;<\/code><\/pre>/);
   assert.match(toHtml('| a | b |\n|---|---|\n| 1 | 2 |'), /<td>1<\/td><td>2<\/td>/);
+});
+
+test('turns ask Claude to use AskUserQuestion, merged with a user --append-system-prompt', () => {
+  const thread = { model: '', permissionMode: '' } as unknown as ChatThread;
+  const turn = { parentSessionId: null } as unknown as Turn;
+  const base = { defaultModel: '', defaultPermissionMode: '', extraArgs: '' } as unknown as Settings;
+  let args = buildArgs(thread, turn, base);
+  assert.equal(args[args.indexOf('--append-system-prompt') + 1], GUI_PROMPT);
+  args = buildArgs(thread, turn, { ...base, extraArgs: '--append-system-prompt "Be terse." --debug' });
+  assert.equal(args.filter(a => a === '--append-system-prompt').length, 1);
+  assert.equal(args[args.indexOf('--append-system-prompt') + 1], GUI_PROMPT + '\n\nBe terse.');
+  assert.ok(args.includes('--debug'));
 });

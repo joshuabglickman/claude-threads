@@ -2,6 +2,10 @@
 
 Each commit is a new version. The last number counts commits and goes back to 0 when the first two change. Newest first.
 
+## 0.10.3
+
+- When Claude offers you a choice, such as two ways to proceed, it now asks with clickable options instead of a plain-text list you had to answer by typing. If you set your own `--append-system-prompt` under Extra arguments, it is kept.
+
 ## 0.10.2
 
 - The expandable "Thinking…" row is now the only progress indicator while Claude works. The separate "Thinking…" line under the reply is gone; that line now appears only when the reply is finished, for example "Done in 1:05".

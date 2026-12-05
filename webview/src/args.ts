@@ -18,10 +18,24 @@ export function buildArgs(thread: ChatThread, turn: Turn, s: Settings): string[]
   if (mode && mode !== 'default') args.push('--permission-mode', mode);
   const model = (thread.model || s.defaultModel || '').trim();
   if (model) args.push('--model', model);
+  const extra = s.extraArgs && s.extraArgs.trim() ? parseArgs(s.extraArgs) : [];
+  // Merge with a user-supplied --append-system-prompt rather than passing the flag twice.
+  let prompt = GUI_PROMPT;
+  const i = extra.indexOf('--append-system-prompt');
+  if (i >= 0 && i + 1 < extra.length) prompt += '\n\n' + extra.splice(i, 2)[1];
+  args.push('--append-system-prompt', prompt, ...extra);
   if (turn.parentSessionId) args.push('--resume', turn.parentSessionId, '--fork-session');
-  if (s.extraArgs && s.extraArgs.trim()) args.push(...parseArgs(s.extraArgs));
   return args;
 }
+
+/**
+ * Claude otherwise often lists choices as plain text, which the user can only answer by typing. AskUserQuestion is
+ * shown as clickable options (see QuestionView in app.ts).
+ */
+export const GUI_PROMPT =
+  'You are running inside an IDE chat panel. When you offer the user a choice between options and need their pick '
+  + 'before you continue (for example two ways to proceed), ask with the AskUserQuestion tool instead of listing the '
+  + 'options in your reply: the panel shows its options as buttons.';
 
 /** The permission mode a turn of this thread runs in: the thread's own, else the default from the settings. */
 export function permissionMode(thread: ChatThread, s: Settings): string {
