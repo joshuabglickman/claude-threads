@@ -1,0 +1,120 @@
+{
+  "name": "claude-code-threads",
+  "displayName": "Threads for Claude Code",
+  "description": "Parallel, graphical Claude Code conversations: Markdown chat, live thread status, cancel, and edit-and-resend of earlier messages.",
+  "version": "0.1.0",
+  "publisher": "joshuabglickman",
+  "license": "MIT",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/joshuabglickman/claude-threads"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "AI",
+    "Chat"
+  ],
+  "keywords": [
+    "claude",
+    "claude code",
+    "ai",
+    "chat",
+    "threads"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "claudeThreads",
+          "title": "Claude Threads",
+          "icon": "media/claude.svg"
+        }
+      ]
+    },
+    "views": {
+      "claudeThreads": [
+        {
+          "type": "webview",
+          "id": "claudeThreads.view",
+          "name": "Threads"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "claudeThreads.askAboutSelection",
+        "title": "Ask Claude About This",
+        "category": "Claude Threads"
+      },
+      {
+        "command": "claudeThreads.openSettings",
+        "title": "Open Settings",
+        "category": "Claude Threads"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "claudeThreads.askAboutSelection",
+          "group": "0_claudeThreads"
+        }
+      ]
+    },
+    "keybindings": [
+      {
+        "command": "claudeThreads.askAboutSelection",
+        "key": "ctrl+alt+k",
+        "mac": "cmd+alt+k",
+        "when": "editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "Claude Threads",
+      "properties": {
+        "claudeThreads.cliPath": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to the `claude` executable. Leave empty to find it on `PATH`, in `~/.local/bin`, or in the npm global folder."
+        },
+        "claudeThreads.defaultModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Model for new threads, e.g. `opus`, `sonnet` or `haiku`. Leave empty to use your Claude Code default."
+        },
+        "claudeThreads.defaultPermissionMode": {
+          "type": "string",
+          "default": "acceptEdits",
+          "enum": [
+            "default",
+            "acceptEdits",
+            "plan",
+            "bypassPermissions"
+          ],
+          "description": "Permission mode for new threads. Headless Claude can't ask for approval, so tools that need it are denied in \"default\" mode."
+        },
+        "claudeThreads.extraArgs": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Extra arguments appended to every `claude` invocation, e.g. `--add-dir ../shared`."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "package": "node build.mjs && node package.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.85.0",
+    "@vscode/vsce": "^3.2.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.6.0"
+  }
+}

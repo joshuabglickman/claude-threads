@@ -76,6 +76,7 @@ public final class ClaudeSettingsConfigurable implements Configurable {
         d.defaultPermissionMode = (String) permissionMode.getSelectedItem();
         d.extraArgs = extraArgs.getText().trim();
         d.refreshFilesAfterTurn = refreshFiles.isSelected();
+        ClaudeSettings.getInstance().fireChanged();
     }
 
     @Override

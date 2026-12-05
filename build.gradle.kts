@@ -1,5 +1,4 @@
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
-import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
     id("java")
@@ -8,13 +7,13 @@ plugins {
 
 group = "io.github.joshuabglickman"
 
-// Version = <major.minor>.<number of commits>, so it goes up automatically with every commit.
-// Bump versionBase in gradle.properties for a new major/minor line. CI must check out full history (fetch-depth: 0).
-val commitCount: String = providers.exec {
-    commandLine("git", "rev-list", "--count", "HEAD")
+// Version = <major.minor>.<commits since versionBase last changed>: it goes up with every commit and resets to .0
+// when versionBase in gradle.properties is bumped. Computed by scripts/version.mjs, shared with the VS Code package.
+// CI must check out full history (fetch-depth: 0).
+version = providers.exec {
+    commandLine(if (System.getProperty("os.name").lowercase().contains("windows")) "node.exe" else "node", "scripts/version.mjs")
     isIgnoreExitValue = true
-}.standardOutput.asText.map { it.trim() }.getOrElse("").ifBlank { "0" }
-version = "${providers.gradleProperty("versionBase").get()}.$commitCount"
+}.standardOutput.asText.map { it.trim() }.getOrElse("").ifBlank { "${providers.gradleProperty("versionBase").get()}.0" }
 
 val localIdePath: String? = providers.gradleProperty("localIdePath").orNull?.takeIf { it.isNotBlank() && file(it).exists() }
 
@@ -26,11 +25,7 @@ repositories {
 }
 
 dependencies {
-    testImplementation("junit:junit:4.13.2")
-    // The platform test framework is compiled against JUnit 5's API, so it must be on the test runtime classpath.
-    testRuntimeOnly("org.junit.jupiter:junit-jupiter-api:5.10.2")
     intellijPlatform {
-        testFramework(TestFrameworkType.Platform)
         pluginVerifier()
         if (localIdePath != null) {
             local(localIdePath)
@@ -52,8 +47,14 @@ intellijPlatform {
         id = "io.github.joshuabglickman.claude-code-threads"
         name = "Threads for Claude Code"
         version = project.version.toString()
-        changeNotes = providers.provider {
-            "Version ${project.version}. See the <a href=\"https://github.com/joshuabglickman/claude-threads/commits/master\">commit history</a> for changes."
+        // "What's New": the newest section of CHANGELOG.md, converted to simple HTML.
+        changeNotes = providers.fileContents(layout.projectDirectory.file("CHANGELOG.md")).asText.map { md ->
+            val section = md.split(Regex("(?m)^## ")).drop(1).firstOrNull().orEmpty().lines()
+            fun inline(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                .replace(Regex("\\*\\*(.+?)\\*\\*"), "<b>$1</b>").replace(Regex("`(.+?)`"), "<code>$1</code>")
+            val items = section.drop(1).filter { it.startsWith("- ") }.joinToString("") { "<li>${inline(it.removePrefix("- "))}</li>" }
+            "<p>Version ${inline(section.firstOrNull().orEmpty().trim())}</p><ul>$items</ul>" +
+                "<p>See the <a href=\"https://github.com/joshuabglickman/claude-threads/blob/master/CHANGELOG.md\">full changelog</a>.</p>"
         }
         ideaVersion {
             sinceBuild = "242"
@@ -78,8 +79,36 @@ intellijPlatform {
     }
 }
 
-tasks.test {
-    // The UI smoke test runs real Claude processes; only run it when asked: ./gradlew test -PliveClaude
-    onlyIf { project.hasProperty("liveClaude") }
-    systemProperty("claudeThreads.screenshotDir", layout.buildDirectory.dir("screenshots").get().asFile.absolutePath)
+// ---------------------------------------------------------------------------------------------------- shared web UI
+// The chat UI lives in webview/ (TypeScript) and is shared with the VS Code extension in vscode/. Build it with npm
+// and put webview.js / webview.css into the plugin jar under /webview.
+
+val isWindows = System.getProperty("os.name").lowercase().contains("windows")
+val npm = if (isWindows) "npm.cmd" else "npm"
+val webviewDir = layout.projectDirectory.dir("webview")
+
+val npmInstall by tasks.registering(Exec::class) {
+    description = "Installs the npm dependencies of the shared web UI."
+    workingDir = projectDir
+    commandLine(npm, "install", "--no-audit", "--no-fund")
+    inputs.files("package.json", "webview/package.json", "vscode/package.json")
+    outputs.file("node_modules/.package-lock.json") // npm rewrites this on every install
+}
+
+val buildWebview by tasks.registering(Exec::class) {
+    description = "Bundles the shared web UI (webview/) with esbuild."
+    dependsOn(npmInstall)
+    workingDir = webviewDir.asFile
+    commandLine(npm, "run", "build")
+    inputs.dir(webviewDir.dir("src"))
+    inputs.file(webviewDir.file("build.mjs"))
+    outputs.dir(webviewDir.dir("dist"))
+}
+
+tasks.processResources {
+    dependsOn(buildWebview)
+    from(webviewDir.dir("dist")) {
+        include("webview.js", "webview.css")
+        into("webview")
+    }
 }

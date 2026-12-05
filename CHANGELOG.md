@@ -1,0 +1,55 @@
+# Changelog
+
+Each commit is a new version. The last number counts commits and goes back to 0 when the first two change. Newest first.
+
+## 0.10.6
+
+- Fixed (IntelliJ): a message could hang on "Starting Claude…" and never start, usually when files had unsaved changes. Saving them before Claude starts no longer fails, and if saving ever does fail, Claude still starts.
+
+## 0.10.5
+
+- When Claude's reply ends by asking whether to go on ("Should I go ahead?", "Want me to fix it?"), a **Go ahead** button appears under it. Click it to reply "Go ahead." without typing.
+
+## 0.10.4
+
+- You can now send images to Claude. Paste a screenshot or copied image into the message box, or drag image files onto the panel, including from the IDE's file tree. They appear as thumbnails above the box; click × to remove one. A message can be just an image.
+- Large images are shrunk to the size Claude actually uses before they're sent.
+- Dropping a file that isn't an image inserts its path into the message instead.
+- Sent messages show their images as thumbnails. After restarting the IDE, only the thumbnails are kept: Claude still remembers the image in follow-ups, but if you edit and resend that message, attach the image again.
+
+## 0.10.3
+
+- When Claude offers you a choice, such as two ways to proceed, it now asks with clickable options instead of a plain-text list you had to answer by typing. If you set your own `--append-system-prompt` under Extra arguments, it is kept.
+
+## 0.10.2
+
+- The expandable "Thinking…" row is now the only progress indicator while Claude works. The separate "Thinking…" line under the reply is gone; that line now appears only when the reply is finished, for example "Done in 1:05".
+- When Claude stops to ask for permission or to ask you a question, the row says so, for example "Waiting for permission: Bash · 0:42", instead of looking stuck on "Thinking…".
+
+## 0.10.1
+
+- Only one spinner while Claude works. The "Thinking…" row now shows the elapsed time on the same line, for example "Thinking… · 0:42".
+
+## 0.10.0
+
+- Release notes: this changelog now appears as "What's New" on the JetBrains Marketplace and in the IDE, and on the Changelog tab in VS Code.
+- "Thinking…" no longer appears twice while Claude works. The expandable row stays, and the line under the reply just shows the elapsed time, or what Claude is waiting on.
+- Version numbers now restart at .0 for each new minor version (0.10.0, 0.10.1, …).
+
+## 0.9.0
+
+- **No more permission prompts in "bypassPermissions" mode.** Claude works without stopping to ask, so you can walk away and come back to a finished task. Multiple-choice questions still appear.
+- **Copy and paste work in IntelliJ.** Ctrl+C, Ctrl+V, Cut, Select All, Undo and Redo now work in the chat and the message box, and there's a right-click menu. Ctrl+Z no longer undoes changes in your code by mistake.
+- **Copy buttons** appear when you hover over a reply or a code block.
+
+## 0.7.0
+
+- **One chat UI for IntelliJ and VS Code.** Threads for Claude Code is now also available as a VS Code extension.
+- **Less clutter.** All of Claude's thinking and tool steps for a reply are grouped into one "Thinking…" row that starts collapsed. Click it to see the details.
+- **Permission prompts.** When Claude needs permission, you get Allow, Always allow, Allow all for this reply and Deny buttons, instead of the request just failing.
+- **Clickable answers.** Claude's multiple-choice questions show up as options you can click, with checkboxes when more than one answer is allowed and an "Other" box for your own answer.
+- The cost of each reply is no longer shown.
+
+## 0.1.3
+
+- First release of Threads for Claude Code for IntelliJ.
