@@ -470,7 +470,12 @@ public final class WebviewPanel extends JPanel implements Disposable {
                 String stdin = m.get("stdin").getAsString();
                 boolean keepStdinOpen = m.has("keepStdinOpen") && m.get("keepStdinOpen").getAsBoolean();
                 onEdt(() -> {
-                    FileDocumentManager.getInstance().saveAllDocuments(); // let Claude see unsaved editor changes
+                    // Let Claude see unsaved editor changes. Saving must never keep Claude from starting.
+                    try {
+                        FileDocumentManager.getInstance().saveAllDocuments();
+                    } catch (Throwable t) {
+                        LOG.warn("Could not save documents before starting Claude", t);
+                    }
                     processes.spawn(procId, args, stdin, project.getBasePath(), keepStdinOpen);
                 });
             }
@@ -518,10 +523,14 @@ public final class WebviewPanel extends JPanel implements Disposable {
         DiffManager.getInstance().showDiff(project, req);
     }
 
+    /**
+     * Runs on the UI thread in the default modality: a write-safe context, which saving documents and opening files
+     * need. (ModalityState.any() is not write-safe: saveAllDocuments then fails, and Claude never started.)
+     */
     private void onEdt(Runnable r) {
         ApplicationManager.getApplication().invokeLater(() -> {
             if (!project.isDisposed()) r.run();
-        }, ModalityState.any());
+        }, ModalityState.defaultModalityState());
     }
 
     @Override

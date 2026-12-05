@@ -2,6 +2,10 @@
 
 Each commit is a new version. The last number counts commits and goes back to 0 when the first two change. Newest first.
 
+## 0.10.6
+
+- Fixed (IntelliJ): a message could hang on "Starting Claude…" and never start, usually when files had unsaved changes. Saving them before Claude starts no longer fails, and if saving ever does fail, Claude still starts.
+
 ## 0.10.5
 
 - When Claude's reply ends by asking whether to go on ("Should I go ahead?", "Want me to fix it?"), a **Go ahead** button appears under it. Click it to reply "Go ahead." without typing.
