@@ -20,6 +20,15 @@ export const DEFAULT_SETTINGS: Settings = {
 export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'bypassPermissions'];
 export const MODELS = ['opus', 'sonnet', 'haiku'];
 
+/**
+ * The permission mode last picked in this project, used for its new threads. It only applies while the default in
+ * the settings is still `over`: changing that default (e.g. to something stricter) overrides earlier picks.
+ */
+export interface PickedPermissionMode {
+  mode: string;
+  over: string;
+}
+
 /** UI → host. */
 export type WebviewMessage =
   | { type: 'ready' }
@@ -36,6 +45,8 @@ export type WebviewMessage =
   | { type: 'kill'; procId: string }
   /** Persist the serialized threads for this project/workspace. */
   | { type: 'saveState'; json: string }
+  /** Persist a PickedPermissionMode (as JSON) for this project/workspace; sent back in `init`. */
+  | { type: 'savePermissionMode'; json: string }
   /** A turn ended; the host may refresh files Claude changed. */
   | { type: 'turnFinished' }
   | { type: 'openFile'; path: string }
@@ -51,7 +62,7 @@ export type WebviewMessage =
 
 /** Host → UI. */
 export type HostMessage =
-  | { type: 'init'; state: string | null; settings: Settings; theme?: Record<string, string> }
+  | { type: 'init'; state: string | null; permissionMode?: string | null; settings: Settings; theme?: Record<string, string> }
   | { type: 'settings'; settings: Settings }
   /** CSS custom properties (--ct-*) matching the IDE theme. VS Code doesn't need this: its variables are mapped in CSS. */
   | { type: 'theme'; vars: Record<string, string> }

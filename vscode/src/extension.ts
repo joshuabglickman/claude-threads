@@ -8,6 +8,7 @@ import { resolveCliPath } from './cli';
 import { ProcessManager } from './processes';
 
 const VIEW_ID = 'claudeThreads.view';
+const PERMISSION_MODE_KEY = 'claudeThreads.permissionMode';
 const STATE_KEY = 'claudeThreads.threads';
 const DIFF_SCHEME = 'claude-threads-diff';
 
@@ -112,7 +113,7 @@ class ThreadsViewProvider implements vscode.WebviewViewProvider, vscode.Disposab
       case 'ready': {
         this.ready = true;
         const state = this.context.workspaceState.get<string>(STATE_KEY) ?? null;
-        void this.view?.webview.postMessage({ type: 'init', state, settings: readSettings() } satisfies HostMessage);
+        void this.view?.webview.postMessage({ type: 'init', state, permissionMode: this.context.workspaceState.get<string>(PERMISSION_MODE_KEY) ?? null, settings: readSettings() } satisfies HostMessage);
         for (const q of this.queue.splice(0)) this.post(q);
         break;
       }
@@ -132,6 +133,9 @@ class ThreadsViewProvider implements vscode.WebviewViewProvider, vscode.Disposab
         break;
       case 'saveState':
         await this.context.workspaceState.update(STATE_KEY, m.json);
+        break;
+      case 'savePermissionMode':
+        await this.context.workspaceState.update(PERMISSION_MODE_KEY, m.json);
         break;
       case 'turnFinished':
         break; // VS Code picks up file changes on its own

@@ -1,7 +1,7 @@
 import {
   ChatThread, ImageAttachment, Turn, continuationSessionId, deserialize, isRunning, makeTitle, newThread, newTurn, serialize,
 } from './model';
-import { DEFAULT_SETTINGS, HostMessage, Settings, WebviewMessage } from './protocol';
+import { DEFAULT_SETTINGS, HostMessage, PERMISSION_MODES, PickedPermissionMode, Settings, WebviewMessage } from './protocol';
 import { PermissionAnswer, ProcessHost, QuestionPick, Runner } from './runner';
 
 const SAVE_DELAY_MS = 1000;
@@ -10,6 +10,7 @@ const SAVE_DELAY_MS = 1000;
 export class ThreadStore {
   threads: ChatThread[] = [];
   settings: Settings = { ...DEFAULT_SETTINGS };
+  private picked: PickedPermissionMode | null = null;
   private readonly byThread = new Map<string, Runner>();
   private readonly byProc = new Map<string, Runner>();
   private readonly listeners = new Set<() => void>();
@@ -17,9 +18,29 @@ export class ThreadStore {
 
   constructor(private readonly post: (m: WebviewMessage) => void) {}
 
-  load(json: string | null): void {
+  load(json: string | null, pickedMode: string | null = null): void {
     this.threads = deserialize(json);
+    try {
+      const p = JSON.parse(pickedMode || 'null') as PickedPermissionMode | null;
+      this.picked = p && PERMISSION_MODES.includes(p.mode) ? p : null;
+    } catch {
+      this.picked = null;
+    }
     this.changed(false);
+  }
+
+  /** Permission mode for new threads: the one last picked in this project, else the default from the settings. */
+  newThreadPermissionMode(): string {
+    const def = this.settings.defaultPermissionMode;
+    return this.picked && this.picked.over === def ? this.picked.mode : def;
+  }
+
+  /** The user picked a permission mode: use it for this thread (if any) and for this project's new threads. */
+  pickPermissionMode(t: ChatThread | null, mode: string): void {
+    if (t) t.permissionMode = mode;
+    this.picked = { mode, over: this.settings.defaultPermissionMode };
+    this.post({ type: 'savePermissionMode', json: JSON.stringify(this.picked) });
+    this.changed();
   }
 
   onChange(l: () => void): void {
@@ -45,7 +66,7 @@ export class ThreadStore {
   }
 
   newThread(): ChatThread {
-    const t = newThread(this.settings.defaultModel, this.settings.defaultPermissionMode);
+    const t = newThread(this.settings.defaultModel, this.newThreadPermissionMode());
     this.threads.unshift(t);
     this.changed();
     return t;

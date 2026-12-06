@@ -16,6 +16,8 @@ public final class ThreadManager implements PersistentStateComponent<ThreadManag
 
     public static final class Persisted {
         public String threadsJson = "[]";
+        /** Permission mode last picked in this project, as JSON owned by the web UI; empty if none. */
+        public String permissionModeJson = "";
     }
 
     private volatile Persisted state = new Persisted();
@@ -29,9 +31,21 @@ public final class ThreadManager implements PersistentStateComponent<ThreadManag
         return state.threadsJson;
     }
 
-    public void setThreadsJson(String json) {
+    public synchronized void setThreadsJson(String json) {
         Persisted p = new Persisted();
         p.threadsJson = json == null ? "[]" : json;
+        p.permissionModeJson = state.permissionModeJson;
+        state = p;
+    }
+
+    public String permissionModeJson() {
+        return state.permissionModeJson;
+    }
+
+    public synchronized void setPermissionModeJson(String json) {
+        Persisted p = new Persisted();
+        p.threadsJson = state.threadsJson;
+        p.permissionModeJson = json == null ? "" : json;
         state = p;
     }
 

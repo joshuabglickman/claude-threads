@@ -23,7 +23,7 @@ host.onMessage(m => {
       if (app) return; // already running (host re-sent init)
       applyTheme(m.theme);
       Object.assign(store.settings, m.settings);
-      store.load(m.state);
+      store.load(m.state, m.permissionMode);
       const root = document.getElementById('app') ?? document.body.appendChild(document.createElement('div'));
       root.id = 'app';
       app = new App(root, store, host);

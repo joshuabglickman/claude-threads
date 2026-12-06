@@ -452,6 +452,7 @@ public final class WebviewPanel extends JPanel implements Disposable {
                 JsonObject init = new JsonObject();
                 init.addProperty("type", "init");
                 init.addProperty("state", ThreadManager.getInstance(project).threadsJson());
+                init.addProperty("permissionMode", ThreadManager.getInstance(project).permissionModeJson());
                 init.add("settings", settingsJson());
                 init.add("theme", GSON.toJsonTree(Theme.cssVariables()));
                 List<String> queued;
@@ -483,6 +484,7 @@ public final class WebviewPanel extends JPanel implements Disposable {
             case "closeStdin" -> processes.closeStdin(m.get("procId").getAsString());
             case "kill" -> processes.kill(m.get("procId").getAsString());
             case "saveState" -> ThreadManager.getInstance(project).setThreadsJson(m.get("json").getAsString());
+            case "savePermissionMode" -> ThreadManager.getInstance(project).setPermissionModeJson(m.get("json").getAsString());
             case "turnFinished" -> {
                 if (ClaudeSettings.getInstance().data().refreshFilesAfterTurn) {
                     VirtualFile dir = ProjectUtil.guessProjectDir(project);

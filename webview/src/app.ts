@@ -147,19 +147,14 @@ export class App {
     datalist.id = 'ct-models';
     for (const m of MODELS) datalist.append(new Option(m, m));
     for (const p of PERMISSION_MODES) this.permSelect.append(new Option(p, p));
-    this.permSelect.title = "Permission mode for this thread's next message";
+    this.permSelect.title = "Permission mode for this thread's next message, and for new threads in this project";
     this.modelInput.addEventListener('input', () => {
       if (this.selected) {
         this.selected.model = this.modelInput.value.trim();
         this.store.markChanged();
       }
     });
-    this.permSelect.addEventListener('change', () => {
-      if (this.selected) {
-        this.selected.permissionMode = this.permSelect.value;
-        this.store.markChanged();
-      }
-    });
+    this.permSelect.addEventListener('change', () => this.store.pickPermissionMode(this.selected, this.permSelect.value));
     const modelLabel = h('label', 'opt');
     modelLabel.append(h('span', 'opt-label', 'Model'), this.modelInput, datalist);
     const permLabel = h('label', 'opt');
@@ -527,7 +522,7 @@ export class App {
       if (this.modelInput.value !== m) this.modelInput.value = m;
     }
     if (document.activeElement !== this.permSelect) {
-      const p = t ? t.permissionMode : this.store.settings.defaultPermissionMode;
+      const p = t ? t.permissionMode : this.store.newThreadPermissionMode();
       if (this.permSelect.value !== p) this.permSelect.value = p;
     }
 

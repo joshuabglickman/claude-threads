@@ -574,3 +574,28 @@ test('asksToProceed spots replies that end by asking for the go-ahead', () => {
     '',
   ]) assert.ok(!asksToProceed(no), no);
 });
+
+test('the picked permission mode is remembered for new threads after a restart, until the default changes', () => {
+  const { store, sent } = setup();
+  const old = store.newThread();
+  assert.equal(old.permissionMode, 'acceptEdits');
+  store.pickPermissionMode(old, 'bypassPermissions');
+  assert.equal(old.permissionMode, 'bypassPermissions');
+  const saved = sent.find(m => m.type === 'savePermissionMode');
+  assert.ok(saved && saved.type === 'savePermissionMode');
+
+  const restarted = setup().store;
+  restarted.load(serialize(store.threads), saved.json);
+  assert.equal(restarted.threads[0].permissionMode, 'bypassPermissions');
+  assert.equal(restarted.newThread().permissionMode, 'bypassPermissions');
+  restarted.settings.defaultPermissionMode = 'plan';
+  assert.equal(restarted.newThread().permissionMode, 'plan');
+
+  for (const bad of [null, '', 'nonsense', '{"mode":"bogus","over":"acceptEdits"}']) {
+    const s = setup().store;
+    s.load(null, bad);
+    assert.equal(s.newThread().permissionMode, 'acceptEdits');
+  }
+  store.saveNow(); // clears the pending save timer
+  restarted.saveNow();
+});
