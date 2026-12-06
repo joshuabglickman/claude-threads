@@ -1,8 +1,8 @@
 // Prints the plugin version, <versionBase>.<patch>, for both the IntelliJ build (build.gradle.kts) and the VS Code
 // package (vscode/package.mjs).
-// - versionBase (major.minor) comes from gradle.properties.
+// - versionBase (major.minor) comes from gradle.properties. Commits that add a feature bump its minor number.
 // - patch is the number of commits since the commit that last changed versionBase. That commit is .0, the next one
-//   is .1, and so on. If versionBase has been changed but not committed yet, patch is 0.
+//   is .1, and so on. Merge commits don't count. If versionBase has been changed but not committed yet, patch is 0.
 // CI must check out the full history (fetch-depth: 0).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -19,7 +19,7 @@ export function version() {
   try {
     if (baseOf(git('show', 'HEAD:gradle.properties')) === base) {
       const since = git('log', '-1', '--format=%H', '-G', '^versionBase=', '--', 'gradle.properties');
-      patch = Number(git('rev-list', '--count', since ? `${since}..HEAD` : 'HEAD')) || 0;
+      patch = Number(git('rev-list', '--count', '--no-merges', since ? `${since}..HEAD` : 'HEAD')) || 0;
     }
   } catch {
     // not a git checkout, or no commits yet

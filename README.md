@@ -61,8 +61,8 @@ npm run package:vscode      # VS Code extension → vscode/*.vsix
 - **UI development:** `npm run watch -w webview` rebuilds on change. In VS Code, reload the view. In IntelliJ, run
   `./gradlew runIde` again.
 
-Both use the version `<versionBase>.<git commit count>` (e.g. `0.1.12`), so every commit gets a new version.
-Change `versionBase` in `gradle.properties` to start a new major/minor line.
+Both use the version `<versionBase>.<patch>`. Commits that add a feature bump the minor number of `versionBase` in
+`gradle.properties`, which resets the patch to 0. Every other commit, such as a bug fix, raises the patch by one.
 
 `gradle.properties` points at a locally installed IDE and its bundled JBR so the build doesn't download a whole
 IDE. Remove `localIdePath` to download IntelliJ IDEA Community instead.

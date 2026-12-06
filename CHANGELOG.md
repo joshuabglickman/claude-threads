@@ -1,6 +1,17 @@
 # Changelog
 
-Each commit is a new version. The last number counts commits and goes back to 0 when the first two change. Newest first.
+New features raise the middle number; bug fixes raise the last one. Newest first.
+
+## 0.11.0
+
+This version brings together the features added since 0.10.2:
+
+- **Images.** Paste or drag images into a message.
+- **Go ahead button.** It appears when Claude ends a reply by asking whether to go on.
+- **Clickable choices.** Claude offers choices as options to click instead of a plain-text list.
+- **Remembered permission mode.** New threads start with the mode you last picked in the project.
+
+Version numbers now follow the usual meaning: new features raise the middle number, and bug fixes raise the last one.
 
 ## 0.10.7
 
