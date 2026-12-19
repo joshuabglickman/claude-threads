@@ -2,6 +2,18 @@
 
 New features raise the middle number; bug fixes raise the last one. Newest first.
 
+## 1.0.0
+
+The first stable release of Threads for Claude Code, for IntelliJ IDEA and VS Code.
+
+- **Parallel threads.** Each thread runs its own Claude, so several tasks can run at once.
+- **A clean chat.** Replies are formatted, and Claude's thinking and tool steps fold into one "Thinking…" row you can open.
+- **Answer Claude with a click.** Permission prompts, multiple-choice questions and a **Go ahead** button.
+- **Images.** Paste or drag screenshots and image files into a message.
+- **Edit and resend** any earlier message to rerun the conversation from that point.
+- **Remembers your setup.** Threads and the permission mode you picked are kept when you restart the IDE.
+- Works in IntelliJ IDEA 2024.2 and later, including 2026.x.
+
 ## 0.11.1
 
 - **Fixed a crash in IntelliJ 2026.2 and later.** The Claude Threads panel failed to open there because those versions moved the built-in web browser into a separate component. It opens normally again.
