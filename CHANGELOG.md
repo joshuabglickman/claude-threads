@@ -2,6 +2,10 @@
 
 New features raise the middle number; bug fixes raise the last one. Newest first.
 
+## 0.11.1
+
+- **Fixed a crash in IntelliJ 2026.2 and later.** The Claude Threads panel failed to open there because those versions moved the built-in web browser into a separate component. It opens normally again.
+
 ## 0.11.0
 
 This version brings together the features added since 0.10.2:

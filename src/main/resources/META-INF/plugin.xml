@@ -23,6 +23,10 @@
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
+    <!-- Since 2026.2 JCEF (JBCefApp, JBCefBrowser...) is its own bundled plugin; without this dependency our class
+         loader can't see it and opening the tool window throws NoClassDefFoundError. Optional because older IDEs
+         ship JCEF in the platform and don't know this ID. -->
+    <depends optional="true" config-file="claude-threads-jcef.xml">com.intellij.modules.jcef</depends>
 
     <extensions defaultExtensionNs="com.intellij">
         <toolWindow id="Claude Threads" anchor="right" secondary="false"
