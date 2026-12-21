@@ -34,9 +34,11 @@ host.onMessage(m => {
       // Mutate in place: running turns keep a reference to this object.
       Object.assign(store.settings, m.settings);
       store.markChanged();
+      app?.applyAppearance();
       break;
     case 'theme':
       applyTheme(m.vars);
+      app?.applyAppearance(); // the IDE's font size may have changed
       break;
     case 'insertText':
       if (app) app.insertText(m.text);

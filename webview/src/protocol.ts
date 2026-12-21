@@ -9,12 +9,21 @@ export interface Settings {
   defaultPermissionMode: string;
   /** Extra arguments appended to every `claude` invocation, shell-style quoting allowed. */
   extraArgs: string;
+  /** Zoom of the panel in percent; 0 = automatic (see zoom.ts). */
+  zoom: number;
+  /** Font of the panel's text (code keeps the editor font); empty = the IDE's font. */
+  fontFamily: string;
+  /** Text size in px; 0 = the IDE's size. */
+  fontSize: number;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   defaultModel: '',
   defaultPermissionMode: 'acceptEdits',
   extraArgs: '',
+  zoom: 0,
+  fontFamily: '',
+  fontSize: 0,
 };
 
 export const PERMISSION_MODES = ['default', 'acceptEdits', 'plan', 'bypassPermissions'];
@@ -54,6 +63,8 @@ export type WebviewMessage =
   | { type: 'openUrl'; url: string }
   | { type: 'copy'; text: string }
   | { type: 'openSettings' }
+  /** Store Settings.zoom for all projects. The host sends `settings` to every open panel afterwards. */
+  | { type: 'setZoom'; zoom: number }
   /**
    * Files dropped on the page that the page can't read itself (e.g. dragged from the IDE's file tree, which only
    * gives their URIs). The host answers with `attachImages` for images and `insertText` with the paths of the rest.

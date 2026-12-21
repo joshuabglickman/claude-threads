@@ -1,3 +1,4 @@
+import { DEFAULT_SETTINGS } from './protocol';
 import type { HostMessage, WebviewMessage } from './protocol';
 
 export interface Host {
@@ -43,7 +44,7 @@ export function connectHost(): Host {
     kind: 'browser',
     post: m => {
       console.debug('[claude-threads] →host', m);
-      if (m.type === 'ready') setTimeout(() => dispatch({ type: 'init', state: null, settings: { defaultModel: '', defaultPermissionMode: 'acceptEdits', extraArgs: '' } }));
+      if (m.type === 'ready') setTimeout(() => dispatch({ type: 'init', state: null, settings: { ...DEFAULT_SETTINGS } }));
       if (m.type === 'spawn') setTimeout(() => dispatch({ type: 'spawnError', procId: m.procId, message: 'no IDE host (opened in a browser)' }));
     },
     onMessage,

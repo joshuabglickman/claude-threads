@@ -41,6 +41,9 @@ function readSettings(): Settings {
     defaultModel: c.get<string>('defaultModel', ''),
     defaultPermissionMode: c.get<string>('defaultPermissionMode', 'acceptEdits'),
     extraArgs: c.get<string>('extraArgs', ''),
+    zoom: c.get<number>('zoom', 0),
+    fontFamily: c.get<string>('fontFamily', ''),
+    fontSize: c.get<number>('fontSize', 0),
   };
 }
 
@@ -162,6 +165,9 @@ class ThreadsViewProvider implements vscode.WebviewViewProvider, vscode.Disposab
         break;
       case 'openSettings':
         openSettings(this.context);
+        break;
+      case 'setZoom':
+        await config().update('zoom', m.zoom, vscode.ConfigurationTarget.Global);
         break;
       case 'readFiles':
         await this.readFiles(m.uris);

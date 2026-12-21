@@ -96,6 +96,25 @@
           ],
           "description": "Permission mode for new threads. Headless Claude can't ask for approval, so tools that need it are denied in \"default\" mode."
         },
+        "claudeThreads.fontFamily": {
+          "type": "string",
+          "default": "",
+          "description": "Font for the Claude Threads panel, e.g. Segoe UI. Leave empty to use VS Code's font. Code keeps the editor font."
+        },
+        "claudeThreads.fontSize": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 72,
+          "description": "Text size of the Claude Threads panel in pixels, from 8 to 72. 0 uses VS Code's size."
+        },
+        "claudeThreads.zoom": {
+          "type": "number",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 300,
+          "description": "Size of the Claude Threads panel in percent, from 70 to 300. 0 picks it automatically: larger on 4K screens without display scaling."
+        },
         "claudeThreads.extraArgs": {
           "type": "string",
           "default": "",

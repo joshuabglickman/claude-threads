@@ -8,6 +8,7 @@ import { inline, toHtml } from '../src/markdown';
 import { asksToProceed, deserialize, serialize } from '../src/model';
 import type { WebviewMessage } from '../src/protocol';
 import { ThreadStore } from '../src/store';
+import { autoZoom, fontFamilyCss, stepZoom, validFontSize, validZoom } from '../src/zoom';
 
 function setup() {
   const sent: WebviewMessage[] = [];
@@ -598,4 +599,27 @@ test('the picked permission mode is remembered for new threads after a restart, 
   }
   store.saveNow(); // clears the pending save timer
   restarted.saveNow();
+});
+
+test('the panel is enlarged automatically only where text would be tiny, and zooms in steps', () => {
+  assert.equal(autoZoom(3840, 1, 13), 150); // 4K at 100% scale
+  assert.equal(autoZoom(3840, 1, 19), 100); // the IDE font is already large
+  assert.equal(autoZoom(2560, 1.5, 13), 100); // 4K at 150% scale
+  assert.equal(autoZoom(1920, 1, 13), 100);
+  assert.equal(stepZoom(150, 1), 175);
+  assert.equal(stepZoom(140, -1), 125); // an automatic zoom between steps
+  assert.equal(stepZoom(300, 1), 300);
+  assert.equal(stepZoom(70, -1), 70);
+  for (const bad of [undefined, null, 'x', 5, 900, NaN]) assert.equal(validZoom(bad), 0);
+  assert.equal(validZoom(125), 125);
+});
+
+test('the chosen font falls back to the IDE font and cannot break out of the CSS value', () => {
+  assert.equal(fontFamilyCss(''), '');
+  assert.equal(fontFamilyCss(undefined), '');
+  assert.equal(fontFamilyCss('Segoe UI'), '"Segoe UI", var(--ct-font)');
+  assert.equal(fontFamilyCss("'Fira Sans', sans-serif"), '"Fira Sans", sans-serif, var(--ct-font)');
+  assert.equal(fontFamilyCss('a"; } b'), '"a  b", var(--ct-font)');
+  assert.equal(validFontSize(18), 18);
+  for (const bad of [0, 3, 500, NaN, '18', undefined]) assert.equal(validFontSize(bad), 0);
 });

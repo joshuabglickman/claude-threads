@@ -24,6 +24,12 @@ public final class ClaudeSettings implements PersistentStateComponent<ClaudeSett
         public String defaultPermissionMode = "acceptEdits";
         public String extraArgs = "";
         public boolean refreshFilesAfterTurn = true;
+        /** Zoom of the panel in percent; 0 = automatic (see webview/src/zoom.ts). */
+        public int zoom = 0;
+        /** Font of the panel's text; empty = the IDE's font. */
+        public String fontFamily = "";
+        /** Text size in px; 0 = the IDE's size. */
+        public int fontSize = 0;
     }
 
     private Data data = new Data();
@@ -37,6 +43,12 @@ public final class ClaudeSettings implements PersistentStateComponent<ClaudeSett
     public void addChangeListener(Runnable listener, Disposable parent) {
         changeListeners.add(listener);
         Disposer.register(parent, () -> changeListeners.remove(listener));
+    }
+
+    /** Stores the zoom chosen in a panel and applies it to the panels of all open projects. */
+    public void setZoom(int zoom) {
+        data.zoom = zoom;
+        fireChanged();
     }
 
     void fireChanged() {

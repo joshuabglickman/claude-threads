@@ -496,6 +496,7 @@ public final class WebviewPanel extends JPanel implements Disposable {
                     m.get("before").getAsString(), m.get("after").getAsString()));
             case "openUrl" -> BrowserUtil.browse(m.get("url").getAsString());
             case "copy" -> CopyPasteManager.getInstance().setContents(new StringSelection(m.get("text").getAsString()));
+            case "setZoom" -> ClaudeSettings.getInstance().setZoom(m.get("zoom").getAsInt());
             case "openSettings" -> onEdt(() -> ShowSettingsUtil.getInstance().showSettingsDialog(project, ClaudeSettingsConfigurable.class));
             default -> LOG.debug("Unknown message from the Claude Threads UI: " + type);
         }
@@ -506,6 +507,9 @@ public final class WebviewPanel extends JPanel implements Disposable {
         JsonObject s = new JsonObject();
         s.addProperty("defaultModel", d.defaultModel == null ? "" : d.defaultModel);
         s.addProperty("defaultPermissionMode", d.defaultPermissionMode == null ? "acceptEdits" : d.defaultPermissionMode);
+        s.addProperty("zoom", d.zoom);
+        s.addProperty("fontFamily", d.fontFamily == null ? "" : d.fontFamily);
+        s.addProperty("fontSize", d.fontSize);
         s.addProperty("extraArgs", d.extraArgs == null ? "" : d.extraArgs);
         return s;
     }

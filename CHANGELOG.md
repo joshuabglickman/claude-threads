@@ -2,6 +2,12 @@
 
 New features raise the middle number; bug fixes raise the last one. Newest first.
 
+## 1.1.0
+
+- **Choose your font.** Pick a font and font size for the panel in Settings. Code keeps the editor's font and follows the size you pick.
+- **Readable on 4K screens.** On a high-resolution screen at 100% display scale, the panel is now larger automatically.
+- **Change the size yourself.** Use the new **A−** and **A+** buttons under the message box, or Ctrl+mouse wheel. In IntelliJ, Ctrl+Plus and Ctrl+Minus work too, and Ctrl+0 goes back to automatic. You can also set the zoom in Settings. It's remembered and applies to all projects.
+
 ## 1.0.0
 
 The first stable release of Threads for Claude Code, for IntelliJ IDEA and VS Code.

@@ -10,15 +10,29 @@ import com.intellij.util.ui.FormBuilder;
 import org.jetbrains.annotations.Nls;
 
 import javax.swing.*;
+import java.awt.GraphicsEnvironment;
 import java.util.Objects;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 public final class ClaudeSettingsConfigurable implements Configurable {
     public static final String[] PERMISSION_MODES = {"default", "acceptEdits", "plan", "bypassPermissions"};
     public static final String[] MODELS = {"", "opus", "sonnet", "haiku"};
 
+    private static final String AUTO_ZOOM = "Automatic";
+    /** Same steps as ZOOM_STEPS in webview/src/zoom.ts. */
+    private static final String[] ZOOMS = {AUTO_ZOOM, "70%", "80%", "90%", "100%", "110%", "125%", "150%", "175%", "200%", "250%", "300%"};
+
+    private static final String IDE_FONT = "Same as IDE";
+    private static final String[] FONT_SIZES = Stream.concat(Stream.of(IDE_FONT),
+            IntStream.of(10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36).mapToObj(String::valueOf)).toArray(String[]::new);
+
     private TextFieldWithBrowseButton cliPath;
     private ComboBox<String> model;
     private ComboBox<String> permissionMode;
+    private ComboBox<String> fontFamily;
+    private ComboBox<String> fontSize;
+    private ComboBox<String> zoom;
     private JBTextField extraArgs;
     private JBCheckBox refreshFiles;
 
@@ -41,6 +55,10 @@ public final class ClaudeSettingsConfigurable implements Configurable {
         model = new ComboBox<>(MODELS);
         model.setEditable(true);
         permissionMode = new ComboBox<>(PERMISSION_MODES);
+        fontFamily = new ComboBox<>(Stream.concat(Stream.of(IDE_FONT),
+                Stream.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames())).toArray(String[]::new));
+        fontSize = new ComboBox<>(FONT_SIZES);
+        zoom = new ComboBox<>(ZOOMS);
         extraArgs = new JBTextField();
         refreshFiles = new JBCheckBox("Refresh project files after each response");
         JLabel hint = new JLabel("<html><small>Leave the CLI path empty to auto-detect (currently: "
@@ -51,10 +69,28 @@ public final class ClaudeSettingsConfigurable implements Configurable {
                 .addComponentToRightColumn(hint)
                 .addLabeledComponent("Default model:", model)
                 .addLabeledComponent("Default permission mode:", permissionMode)
+                .addLabeledComponent("Font:", fontFamily)
+                .addLabeledComponent("Font size:", fontSize)
+                .addLabeledComponent("Zoom:", zoom)
                 .addLabeledComponent("Extra CLI arguments:", extraArgs)
                 .addComponent(refreshFiles)
                 .addComponentFillVertically(new JPanel(), 0)
                 .getPanel();
+    }
+
+    private String selectedFont() {
+        String s = (String) fontFamily.getSelectedItem();
+        return s == null || s.equals(IDE_FONT) ? "" : s;
+    }
+
+    private int selectedFontSize() {
+        String s = (String) fontSize.getSelectedItem();
+        return s == null || s.equals(IDE_FONT) ? 0 : Integer.parseInt(s);
+    }
+
+    private int selectedZoom() {
+        String s = (String) zoom.getSelectedItem();
+        return s == null || s.equals(AUTO_ZOOM) ? 0 : Integer.parseInt(s.replace("%", ""));
     }
 
     @Override
@@ -63,6 +99,9 @@ public final class ClaudeSettingsConfigurable implements Configurable {
         return !Objects.equals(cliPath.getText(), d.cliPath)
                 || !Objects.equals(model.getEditor().getItem(), d.defaultModel)
                 || !Objects.equals(permissionMode.getSelectedItem(), d.defaultPermissionMode)
+                || !selectedFont().equals(d.fontFamily)
+                || selectedFontSize() != d.fontSize
+                || selectedZoom() != d.zoom
                 || !Objects.equals(extraArgs.getText(), d.extraArgs)
                 || refreshFiles.isSelected() != d.refreshFilesAfterTurn;
     }
@@ -74,6 +113,9 @@ public final class ClaudeSettingsConfigurable implements Configurable {
         Object m = model.getEditor().getItem();
         d.defaultModel = m == null ? "" : m.toString().trim();
         d.defaultPermissionMode = (String) permissionMode.getSelectedItem();
+        d.fontFamily = selectedFont();
+        d.fontSize = selectedFontSize();
+        d.zoom = selectedZoom();
         d.extraArgs = extraArgs.getText().trim();
         d.refreshFilesAfterTurn = refreshFiles.isSelected();
         ClaudeSettings.getInstance().fireChanged();
@@ -85,6 +127,9 @@ public final class ClaudeSettingsConfigurable implements Configurable {
         cliPath.setText(d.cliPath);
         model.setSelectedItem(d.defaultModel);
         permissionMode.setSelectedItem(d.defaultPermissionMode);
+        fontFamily.setSelectedItem(d.fontFamily.isEmpty() ? IDE_FONT : d.fontFamily);
+        fontSize.setSelectedItem(d.fontSize == 0 ? IDE_FONT : String.valueOf(d.fontSize));
+        zoom.setSelectedItem(d.zoom == 0 ? AUTO_ZOOM : d.zoom + "%");
         extraArgs.setText(d.extraArgs);
         refreshFiles.setSelected(d.refreshFilesAfterTurn);
     }

@@ -10,6 +10,7 @@ import {
 import { HostImage, MODELS, PERMISSION_MODES, WebviewMessage } from './protocol';
 import type { PermissionAnswer, QuestionPick } from './runner';
 import type { ThreadStore } from './store';
+import { autoZoom, fontFamilyCss, stepZoom, validFontSize, validZoom } from './zoom';
 
 const NARROW_WIDTH = 620;
 
@@ -182,6 +183,11 @@ export class App {
     });
     this.sendBtn.addEventListener('click', () => this.sendInput());
     const actions = h('div', 'composer-actions');
+    const zoomKeys = host.kind === 'vscode' ? 'Ctrl+mouse wheel' : 'Ctrl+mouse wheel, Ctrl+Plus/Minus; Ctrl+0 resets';
+    actions.append(
+      iconButton('A−', `Smaller text (${zoomKeys})`, () => this.zoomBy(-1), 'zoom-out'),
+      iconButton('A+', `Larger text (${zoomKeys})`, () => this.zoomBy(1), 'zoom-in'),
+    );
     actions.append(h('span', 'hint', 'Enter to send · Shift+Enter for a new line'), h('span', 'spacer'), this.stopBtn, this.sendBtn);
     show(this.attachStrip, false);
     composer.append(this.attachStrip, this.input, actions);
@@ -208,11 +214,7 @@ export class App {
       }
     });
 
-    new ResizeObserver(() => {
-      const narrow = this.root.clientWidth < NARROW_WIDTH;
-      this.root.classList.toggle('narrow', narrow);
-      if (!narrow) this.root.classList.remove('list-open');
-    }).observe(this.root);
+    this.initZoom();
 
     store.onChange(() => this.scheduleRender());
     // Elapsed times tick while anything runs.
@@ -417,13 +419,75 @@ export class App {
     no.focus();
   }
 
+  // ------------------------------------------------------------------------------------------------ zoom
+
+  /** The zoom in effect, in percent. */
+  private zoom = 100;
+  private zoomSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  private initZoom(): void {
+    this.root.addEventListener('wheel', e => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      if (e.deltaY) this.zoomBy(e.deltaY < 0 ? 1 : -1);
+    }, { passive: false });
+    // VS Code zooms its whole window with these keys, this panel included.
+    if (this.host.kind !== 'vscode') {
+      window.addEventListener('keydown', e => {
+        if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+        if (e.key === '+' || e.key === '=') this.zoomBy(1);
+        else if (e.key === '-' || e.key === '_') this.zoomBy(-1);
+        else if (e.key === '0') this.setZoom(0);
+        else return;
+        e.preventDefault();
+      });
+    }
+    // The automatic zoom also changes when the window moves to another screen, which resizes it or its pixel ratio.
+    window.addEventListener('resize', () => this.applyAppearance());
+    this.applyAppearance();
+  }
+
+  private zoomBy(dir: 1 | -1): void {
+    this.setZoom(stepZoom(this.zoom, dir));
+  }
+
+  private setZoom(zoom: number): void {
+    this.store.settings.zoom = zoom;
+    this.applyAppearance();
+    // Turning the wheel changes it many times; store only where it ends up.
+    if (this.zoomSaveTimer) clearTimeout(this.zoomSaveTimer);
+    this.zoomSaveTimer = setTimeout(() => {
+      this.zoomSaveTimer = null;
+      this.host.post({ type: 'setZoom', zoom });
+    }, 400);
+  }
+
+  /** Applies the font and zoom from the settings, and the layout that depends on how much room that leaves. */
+  applyAppearance(): void {
+    const atBottom = this.isAtBottom();
+    const settings = this.store.settings;
+    const size = validFontSize(settings.fontSize);
+    document.body.style.fontFamily = fontFamilyCss(settings.fontFamily);
+    document.body.style.fontSize = size ? `${size}px` : '';
+    // A size the user picked is meant literally, so it isn't enlarged automatically.
+    const auto = size ? 100 : autoZoom(Math.max(screen.width, screen.height), window.devicePixelRatio,
+      parseFloat(getComputedStyle(document.body).fontSize));
+    this.zoom = validZoom(settings.zoom) || auto;
+    this.root.style.setProperty('--ct-zoom', String(this.zoom / 100));
+    const narrow = window.innerWidth / (this.zoom / 100) < NARROW_WIDTH;
+    this.root.classList.toggle('narrow', narrow);
+    if (!narrow) this.root.classList.remove('list-open');
+    if (atBottom) this.scrollToBottom();
+  }
+
   private initSplitter(splitter: HTMLElement): void {
     splitter.addEventListener('pointerdown', e => {
       e.preventDefault();
       splitter.setPointerCapture(e.pointerId);
       const move = (ev: PointerEvent) => {
-        const rect = this.root.getBoundingClientRect();
-        const w = Math.max(160, Math.min(ev.clientX - rect.left, rect.width * 0.6));
+        // The panel fills the window; pointer positions are in window pixels, its styles in zoomed ones.
+        const scale = this.zoom / 100;
+        const w = Math.max(160, Math.min(ev.clientX / scale, (window.innerWidth / scale) * 0.6));
         this.root.style.setProperty('--sidebar-width', `${w}px`);
       };
       const up = () => {
