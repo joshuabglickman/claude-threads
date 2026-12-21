@@ -7,9 +7,11 @@ import com.intellij.openapi.ui.TextFieldWithBrowseButton;
 import com.intellij.ui.components.JBCheckBox;
 import com.intellij.ui.components.JBTextField;
 import com.intellij.util.ui.FormBuilder;
+import com.intellij.util.ui.JBFont;
 import org.jetbrains.annotations.Nls;
 
 import javax.swing.*;
+import java.awt.BorderLayout;
 import java.awt.GraphicsEnvironment;
 import java.util.Objects;
 import java.util.stream.IntStream;
@@ -23,9 +25,10 @@ public final class ClaudeSettingsConfigurable implements Configurable {
     /** Same steps as ZOOM_STEPS in webview/src/zoom.ts. */
     private static final String[] ZOOMS = {AUTO_ZOOM, "70%", "80%", "90%", "100%", "110%", "125%", "150%", "175%", "200%", "250%", "300%"};
 
-    private static final String IDE_FONT = "Same as IDE";
-    private static final String[] FONT_SIZES = Stream.concat(Stream.of(IDE_FONT),
-            IntStream.of(10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36).mapToObj(String::valueOf)).toArray(String[]::new);
+    /** First entry of the font and size lists, naming what the IDE currently uses. Set in createComponent. */
+    private String ideFont;
+    private String ideFontSize;
+    private JButton resetFont;
 
     private TextFieldWithBrowseButton cliPath;
     private ComboBox<String> model;
@@ -55,9 +58,21 @@ public final class ClaudeSettingsConfigurable implements Configurable {
         model = new ComboBox<>(MODELS);
         model.setEditable(true);
         permissionMode = new ComboBox<>(PERMISSION_MODES);
-        fontFamily = new ComboBox<>(Stream.concat(Stream.of(IDE_FONT),
+        ideFont = "IntelliJ default (" + JBFont.label().getFamily() + ")";
+        ideFontSize = "IntelliJ default (" + JBFont.label().getSize() + ")";
+        fontFamily = new ComboBox<>(Stream.concat(Stream.of(ideFont),
                 Stream.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames())).toArray(String[]::new));
-        fontSize = new ComboBox<>(FONT_SIZES);
+        fontSize = new ComboBox<>(Stream.concat(Stream.of(ideFontSize),
+                IntStream.of(10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36).mapToObj(String::valueOf)).toArray(String[]::new));
+        resetFont = new JButton("Reset to IntelliJ's Font");
+        resetFont.addActionListener(e -> {
+            fontFamily.setSelectedItem(ideFont);
+            fontSize.setSelectedItem(ideFontSize);
+        });
+        fontFamily.addActionListener(e -> updateResetFont());
+        fontSize.addActionListener(e -> updateResetFont());
+        JPanel resetRow = new JPanel(new BorderLayout());
+        resetRow.add(resetFont, BorderLayout.WEST);
         zoom = new ComboBox<>(ZOOMS);
         extraArgs = new JBTextField();
         refreshFiles = new JBCheckBox("Refresh project files after each response");
@@ -71,6 +86,7 @@ public final class ClaudeSettingsConfigurable implements Configurable {
                 .addLabeledComponent("Default permission mode:", permissionMode)
                 .addLabeledComponent("Font:", fontFamily)
                 .addLabeledComponent("Font size:", fontSize)
+                .addComponentToRightColumn(resetRow)
                 .addLabeledComponent("Zoom:", zoom)
                 .addLabeledComponent("Extra CLI arguments:", extraArgs)
                 .addComponent(refreshFiles)
@@ -78,14 +94,19 @@ public final class ClaudeSettingsConfigurable implements Configurable {
                 .getPanel();
     }
 
+    /** There is something to reset only while a font or size is overridden. */
+    private void updateResetFont() {
+        resetFont.setEnabled(!selectedFont().isEmpty() || selectedFontSize() != 0);
+    }
+
     private String selectedFont() {
         String s = (String) fontFamily.getSelectedItem();
-        return s == null || s.equals(IDE_FONT) ? "" : s;
+        return s == null || s.equals(ideFont) ? "" : s;
     }
 
     private int selectedFontSize() {
         String s = (String) fontSize.getSelectedItem();
-        return s == null || s.equals(IDE_FONT) ? 0 : Integer.parseInt(s);
+        return s == null || s.equals(ideFontSize) ? 0 : Integer.parseInt(s);
     }
 
     private int selectedZoom() {
@@ -127,8 +148,9 @@ public final class ClaudeSettingsConfigurable implements Configurable {
         cliPath.setText(d.cliPath);
         model.setSelectedItem(d.defaultModel);
         permissionMode.setSelectedItem(d.defaultPermissionMode);
-        fontFamily.setSelectedItem(d.fontFamily.isEmpty() ? IDE_FONT : d.fontFamily);
-        fontSize.setSelectedItem(d.fontSize == 0 ? IDE_FONT : String.valueOf(d.fontSize));
+        fontFamily.setSelectedItem(d.fontFamily.isEmpty() ? ideFont : d.fontFamily);
+        fontSize.setSelectedItem(d.fontSize == 0 ? ideFontSize : String.valueOf(d.fontSize));
+        updateResetFont();
         zoom.setSelectedItem(d.zoom == 0 ? AUTO_ZOOM : d.zoom + "%");
         extraArgs.setText(d.extraArgs);
         refreshFiles.setSelected(d.refreshFilesAfterTurn);

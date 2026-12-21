@@ -2,6 +2,10 @@
 
 New features raise the middle number; bug fixes raise the last one. Newest first.
 
+## 1.2.0
+
+- **Go back to IntelliJ's font in one click.** The panel uses IntelliJ's own font and size unless you pick others. Settings now shows which font that is, and a new **Reset to IntelliJ's Font** button undoes your choice.
+
 ## 1.1.0
 
 - **Choose your font.** Pick a font and font size for the panel in Settings. Code keeps the editor's font and follows the size you pick.
