@@ -114,7 +114,9 @@ export class App {
   private readonly sendBtn = h('button', 'btn primary');
   private readonly stopBtn = h('button', 'btn');
 
-  constructor(private readonly root: HTMLElement, private readonly store: ThreadStore, private readonly host: Host) {
+  constructor(private readonly root: HTMLElement, private readonly store: ThreadStore, private readonly host: Host,
+              pageZoom = 1) {
+    this.pageZoom = pageZoom > 0 ? pageZoom : 1;
     // Sidebar: toolbar, thread list, summary.
     const toolbar = h('div', 'toolbar');
     toolbar.append(
@@ -423,6 +425,10 @@ export class App {
 
   /** The zoom in effect, in percent. */
   private zoom = 100;
+  /** The factor the page itself is scaled by in CSS: the zoom, unless the host zooms the whole page. */
+  private cssZoom = 1;
+  /** The browser zoom last asked of IntelliJ, as a factor. */
+  private pageZoom = 1;
   private zoomSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
   private initZoom(): void {
@@ -469,12 +475,25 @@ export class App {
     const size = validFontSize(settings.fontSize);
     document.body.style.fontFamily = fontFamilyCss(settings.fontFamily);
     document.body.style.fontSize = size ? `${size}px` : '';
-    // A size the user picked is meant literally, so it isn't enlarged automatically.
-    const auto = size ? 100 : autoZoom(Math.max(screen.width, screen.height), window.devicePixelRatio,
+    // A size the user picked is meant literally, so it isn't enlarged automatically. The browser's own zoom
+    // raises the pixel ratio, so divide it out to get the screen's.
+    const auto = size ? 100 : autoZoom(Math.max(screen.width, screen.height), window.devicePixelRatio / this.pageZoom,
       parseFloat(getComputedStyle(document.body).fontSize));
     this.zoom = validZoom(settings.zoom) || auto;
-    this.root.style.setProperty('--ct-zoom', String(this.zoom / 100));
-    const narrow = window.innerWidth / (this.zoom / 100) < NARROW_WIDTH;
+    if (this.host.kind === 'intellij') {
+      // CSS zoom leaves parts of the panel unpainted in IntelliJ's browser, so it zooms the page instead.
+      // That also scales the window size and pointer positions, so nothing else needs to account for it.
+      this.cssZoom = 1;
+      const factor = this.zoom / 100;
+      if (factor !== this.pageZoom) {
+        this.pageZoom = factor;
+        this.host.post({ type: 'setPageZoom', factor });
+      }
+    } else {
+      this.cssZoom = this.zoom / 100;
+    }
+    this.root.style.setProperty('--ct-zoom', String(this.cssZoom));
+    const narrow = window.innerWidth / this.cssZoom < NARROW_WIDTH;
     this.root.classList.toggle('narrow', narrow);
     if (!narrow) this.root.classList.remove('list-open');
     if (atBottom) this.scrollToBottom();
@@ -486,7 +505,7 @@ export class App {
       splitter.setPointerCapture(e.pointerId);
       const move = (ev: PointerEvent) => {
         // The panel fills the window; pointer positions are in window pixels, its styles in zoomed ones.
-        const scale = this.zoom / 100;
+        const scale = this.cssZoom;
         const w = Math.max(160, Math.min(ev.clientX / scale, (window.innerWidth / scale) * 0.6));
         this.root.style.setProperty('--sidebar-width', `${w}px`);
       };

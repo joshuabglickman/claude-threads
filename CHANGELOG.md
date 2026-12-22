@@ -2,6 +2,10 @@
 
 New features raise the middle number; bug fixes raise the last one. Newest first.
 
+## 1.2.1
+
+- **No more garbled panel in IntelliJ.** Since 1.1.0, parts of the panel could go black or show leftover pieces of older content, mostly on 4K screens where the panel is enlarged. IntelliJ now enlarges the panel with the browser's own zoom, which redraws properly.
+
 ## 1.2.0
 
 - **Go back to IntelliJ's font in one click.** The panel uses IntelliJ's own font and size unless you pick others. Settings now shows which font that is, and a new **Reset to IntelliJ's Font** button undoes your choice.

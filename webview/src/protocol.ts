@@ -65,6 +65,8 @@ export type WebviewMessage =
   | { type: 'openSettings' }
   /** Store Settings.zoom for all projects. The host sends `settings` to every open panel afterwards. */
   | { type: 'setZoom'; zoom: number }
+  /** IntelliJ only: zoom the page with the browser's own zoom, by this factor (1 = 100%). */
+  | { type: 'setPageZoom'; factor: number }
   /**
    * Files dropped on the page that the page can't read itself (e.g. dragged from the IDE's file tree, which only
    * gives their URIs). The host answers with `attachImages` for images and `insertText` with the paths of the rest.
@@ -73,7 +75,9 @@ export type WebviewMessage =
 
 /** Host → UI. */
 export type HostMessage =
-  | { type: 'init'; state: string | null; permissionMode?: string | null; settings: Settings; theme?: Record<string, string> }
+  | { type: 'init'; state: string | null; permissionMode?: string | null; settings: Settings; theme?: Record<string, string>;
+      /** IntelliJ: the browser's zoom factor when the page starts, which it may keep from an earlier page. */
+      pageZoom?: number }
   | { type: 'settings'; settings: Settings }
   /** CSS custom properties (--ct-*) matching the IDE theme. VS Code doesn't need this: its variables are mapped in CSS. */
   | { type: 'theme'; vars: Record<string, string> }

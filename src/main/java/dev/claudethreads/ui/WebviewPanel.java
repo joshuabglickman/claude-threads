@@ -455,6 +455,7 @@ public final class WebviewPanel extends JPanel implements Disposable {
                 init.addProperty("permissionMode", ThreadManager.getInstance(project).permissionModeJson());
                 init.add("settings", settingsJson());
                 init.add("theme", GSON.toJsonTree(Theme.cssVariables()));
+                init.addProperty("pageZoom", Math.pow(1.2, browser.getCefBrowser().getZoomLevel()));
                 List<String> queued;
                 synchronized (pending) {
                     ready = true;
@@ -497,6 +498,8 @@ public final class WebviewPanel extends JPanel implements Disposable {
             case "openUrl" -> BrowserUtil.browse(m.get("url").getAsString());
             case "copy" -> CopyPasteManager.getInstance().setContents(new StringSelection(m.get("text").getAsString()));
             case "setZoom" -> ClaudeSettings.getInstance().setZoom(m.get("zoom").getAsInt());
+            // Chromium's zoom level: each step is a factor of 1.2.
+            case "setPageZoom" -> browser.getCefBrowser().setZoomLevel(Math.log(m.get("factor").getAsDouble()) / Math.log(1.2));
             case "openSettings" -> onEdt(() -> ShowSettingsUtil.getInstance().showSettingsDialog(project, ClaudeSettingsConfigurable.class));
             default -> LOG.debug("Unknown message from the Claude Threads UI: " + type);
         }

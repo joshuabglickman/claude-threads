@@ -26,7 +26,7 @@ host.onMessage(m => {
       store.load(m.state, m.permissionMode);
       const root = document.getElementById('app') ?? document.body.appendChild(document.createElement('div'));
       root.id = 'app';
-      app = new App(root, store, host);
+      app = new App(root, store, host, m.pageZoom);
       for (const text of pendingInserts.splice(0)) app.insertText(text);
       break;
     }
