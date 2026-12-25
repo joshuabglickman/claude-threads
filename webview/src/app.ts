@@ -4,7 +4,7 @@ import { icons } from './icons';
 import { base64ToBlob, prepareImage } from './images';
 import { esc, toHtml } from './markdown';
 import {
-  ASK_USER_QUESTION, ChatThread, ImageAttachment, asksToProceed, PermissionRequest, Question, QuestionOption, Segment, Turn, isRunning, lastTurn,
+  ASK_USER_QUESTION, ChatThread, ImageAttachment, quickReplies, type QuickReplies, PermissionRequest, Question, QuestionOption, Segment, Turn, isRunning, lastTurn,
   parseQuestions,
 } from './model';
 import { HostImage, MODELS, PERMISSION_MODES, WebviewMessage } from './protocol';
@@ -699,17 +699,14 @@ class TurnView {
   private readonly userCard = h('div', 'user-card');
   private readonly segs = h('div', 'segments');
   private readonly footer = h('div', 'turn-footer');
-  /** "Go ahead" under the latest reply when it ends by asking whether to proceed. */
+  /** "Go ahead" or "Yes" / "No" under the latest reply when it ends by asking for them (see quickReplies). */
   private readonly quickReplies = h('div', 'quick-replies');
+  private quickKind: QuickReplies = null;
   private readonly views: SegmentView[] = [];
   private readonly groups: ToolGroupView[] = [];
   private openGroup: ToolGroupView | null = null;
 
   constructor(private readonly app: App, private readonly thread: ChatThread, readonly turn: Turn, private readonly index: number) {
-    const goAhead = h('button', 'btn primary', 'Go ahead');
-    goAhead.title = 'Reply "Go ahead"';
-    goAhead.addEventListener('click', () => this.app.reply(this.thread, 'Go ahead.'));
-    this.quickReplies.append(goAhead);
     show(this.quickReplies, false);
     this.root.append(this.userCard, this.segs, this.quickReplies, this.footer);
     this.showUserMessage();
@@ -817,7 +814,22 @@ class TurnView {
     show(this.segs, this.groups.some(g => !g.root.hidden) || this.views.length > 0);
     this.syncFooter(live);
     const reply = turn.segments.filter(s => s.kind === 'TEXT').pop()?.text ?? '';
-    show(this.quickReplies, turn.status === 'DONE' && lastTurn(this.thread) === turn && asksToProceed(reply));
+    this.syncQuickReplies(turn.status === 'DONE' && lastTurn(this.thread) === turn ? quickReplies(reply) : null);
+  }
+
+  private syncQuickReplies(kind: QuickReplies): void {
+    show(this.quickReplies, kind !== null);
+    if (kind === this.quickKind) return;
+    this.quickKind = kind;
+    const button = (label: string, reply: string, primary: boolean) => {
+      const b = h('button', primary ? 'btn primary' : 'btn', label);
+      b.title = `Reply "${reply}"`;
+      b.addEventListener('click', () => this.app.reply(this.thread, reply));
+      return b;
+    };
+    this.quickReplies.replaceChildren(
+      ...(kind === 'proceed' ? [button('Go ahead', 'Go ahead.', true), button('No', 'No.', false)]
+        : kind === 'yesno' ? [button('Yes', 'Yes.', true), button('No', 'No.', false)] : []));
   }
 
   private syncFooter(hidden: boolean): void {

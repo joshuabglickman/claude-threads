@@ -5,7 +5,7 @@ import { GUI_PROMPT, buildArgs, parseArgs } from '../src/args';
 import type { ChatThread, Turn } from '../src/model';
 import type { Settings } from '../src/protocol';
 import { inline, toHtml } from '../src/markdown';
-import { asksToProceed, deserialize, serialize } from '../src/model';
+import { deserialize, quickReplies, serialize } from '../src/model';
 import type { WebviewMessage } from '../src/protocol';
 import { ThreadStore } from '../src/store';
 import { autoZoom, fontFamilyCss, stepZoom, validFontSize, validZoom } from '../src/zoom';
@@ -559,21 +559,38 @@ test('a message can be only images; without images the content stays a plain str
   assert.equal(JSON.parse(spawns()[1].stdin).message.content, 'hello');
 });
 
-test('asksToProceed spots replies that end by asking for the go-ahead', () => {
-  for (const yes of [
-    'Next up is still the Tel Aviv fix: retry without the country code when the search API rejects it. Should I go ahead?',
-    'Done.\n\nWant me to fix the other two as well?',
-    'I can also add tests. Would you like me to do that?',
-    'Shall I commit it?',
-    'Ready to proceed?**',
-  ]) assert.ok(asksToProceed(yes), yes);
-  for (const no of [
-    'Done. Should I go ahead? No, I already did, and the tests pass.',
-    'Which database do you use?',
-    'Should I use Postgres. It is faster.',
-    'Fixed the bug.',
-    '',
-  ]) assert.ok(!asksToProceed(no), no);
+test('quickReplies offers "Go ahead" or "Yes"/"No" when a reply ends by asking for it', () => {
+  const cases: [string, ReturnType<typeof quickReplies>][] = [
+    ['Next up is still the Tel Aviv fix: retry without the country code when the search API rejects it. Should I go ahead?', 'proceed'],
+    ['Done.\n\nWant me to fix the other two as well?', 'proceed'],
+    ['I can also add tests. Would you like me to do that?', 'proceed'],
+    ['Shall I commit it?', 'proceed'],
+    ['Ready to proceed?**', 'proceed'],
+    // A short note after the question.
+    ['The plan is below.\n\nShould I go ahead? It takes about five minutes.', 'proceed'],
+    ['Can I delete the old build folder?\n\n(It is 2 GB.)', 'proceed'],
+    // Invitations without a question mark.
+    ['Let me know if you want me to proceed.', 'proceed'],
+    ['Say the word and I will push it.', 'proceed'],
+    ['I am waiting for your go-ahead.', 'proceed'],
+    // Plain yes/no questions.
+    ['I found two configs. Is the one in src/main the one you use?', 'yesno'],
+    ['Does that match what you expected?', 'yesno'],
+    ['- Sound good?', 'yesno'],
+    ['Do you want it to run on save, or not?', 'yesno'],
+    // Not something a button answers.
+    ['Done. Should I go ahead? No, I already did, and the tests pass.', null],
+    ['Which database do you use?', null],
+    ['Should I use Postgres or MySQL?', null],
+    ['Should I use Postgres. It is faster.', null],
+    ['Why does it fail only on Windows?', null],
+    ['Should I fix it?\n\nHere is the full log:\n\nline 1\nline 2', null],
+    ['Let me know if you have any questions.', null],
+    ["Let me know if you'd like me to change anything else.", null],
+    ['Fixed the bug.', null],
+    ['', null],
+  ];
+  for (const [reply, want] of cases) assert.equal(quickReplies(reply), want, reply);
 });
 
 test('the picked permission mode is remembered for new threads after a restart, until the default changes', () => {

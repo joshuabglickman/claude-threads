@@ -35,7 +35,9 @@ export function buildArgs(thread: ChatThread, turn: Turn, s: Settings): string[]
 export const GUI_PROMPT =
   'You are running inside an IDE chat panel. When you offer the user a choice between options and need their pick '
   + 'before you continue (for example two ways to proceed), ask with the AskUserQuestion tool instead of listing the '
-  + 'options in your reply: the panel shows its options as buttons.';
+  + 'options in your reply: the panel shows its options as buttons. When you stop to ask a yes/no question or '
+  + 'whether to go ahead, end your reply with it, phrased as a question (for example "Should I go ahead?"): the '
+  + 'panel shows Yes/No or Go ahead buttons for it.';
 
 /** The permission mode a turn of this thread runs in: the thread's own, else the default from the settings. */
 export function permissionMode(thread: ChatThread, s: Settings): string {

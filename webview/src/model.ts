@@ -177,16 +177,45 @@ export function continuationSessionId(t: ChatThread): string | null {
   return last.sessionId ?? last.parentSessionId;
 }
 
+/** Which one-click answers fit how a reply ends: "Go ahead" / "No", "Yes" / "No", or none. */
+export type QuickReplies = 'proceed' | 'yesno' | null;
+
+/** Asking for the go-ahead: "Should I go ahead?", "Want me to fix it?", "Ready to proceed?". */
+const PROCEED = /\b(should|shall|can|may) (I|we)\b|\bwant me to\b|\b(would|do) you (like|want) me to\b|\bgo[- ]ahead\b|\bproceed\b|\b(ok|okay|fine) (to|if I|for me to)\b|\bready for me to\b|\bgreen light\b/i;
+/** A question answered with yes or no starts with an auxiliary verb ("Is it…", "Do you…", "Sound good?"). */
+const YES_NO = /^(is|are|was|were|am|do|does|did|can|could|would|will|should|shall|have|has|had|may|might|must|want|ok|okay|sound|sounds|look|looks|good|happy|ready|any objections?)\b/i;
+/** Inviting the go-ahead without a question mark: "Let me know if you want me to proceed." */
+const INVITE = /\b(let me know|tell me|just say|say the word|give me the|waiting (for|on) your|once you|when you're ready)\b/i;
+const INVITE_ACTION = /\b(go[- ]ahead|proceed|green light|the word|(like|want) me to|confirm|approve)\b/i;
+/** Invitations too open-ended for a "Go ahead": "Let me know if you'd like me to change anything else." */
+const OPEN_ENDED = /\b(any|anything|else|other|questions?|more|which|what)\b/i;
+
 /**
- * Whether a reply ends by asking for the go-ahead ("Should I go ahead?", "Want me to fix it?"), so the UI can offer
- * a one-click "Go ahead". Only the last sentence counts, and it has to be a question.
+ * Whether a reply ends by asking something a button can answer, so the UI can offer it. The question has to be the
+ * last one, near the end: what follows it may be a short note ("Should I deploy? It takes a few minutes."), not an
+ * answer to it ("Should I retry? No, it already passed.") or another paragraph of content.
  */
-export function asksToProceed(reply: string): boolean {
-  const text = reply.trim().replace(/[*_`\s]+$/, '');
-  if (!text.endsWith('?')) return false;
-  // The last sentence: after the last line break or sentence end before the final "?".
-  const last = text.slice(0, -1).split(/\n|[.!?](?:\s|$)/).pop() ?? '';
-  return /\b(should|shall|can|may) I\b|\bwant me to\b|\b(would|do) you (like|want) me to\b|\bgo ahead\b|\bproceed\b|\b(ok|okay) (to|if I)\b|\bshall we\b|\bready for me to\b/i.test(last);
+export function quickReplies(reply: string): QuickReplies {
+  const text = reply.trim().replace(/[*_\x60\s]+$/, '');
+  if (!text) return null;
+  const q = text.lastIndexOf('?');
+  if (q >= 0) {
+    const after = text.slice(q + 1).trim();
+    const shortNote = after.length <= 240 && !/\n\s*\n/.test(after) && !/^(yes|no|nope|not)\b/i.test(after);
+    if (shortNote) {
+      // The question: back to the start of its sentence or line.
+      const question = (text.slice(0, q).split(/\n|[.!?:](?:\s|$)/).pop() ?? '')
+        .replace(/^[\s*_>#-]+/, '').replace(/^(so|and|also|then|now|otherwise),?\s+/i, '').trim();
+      // "A or B?" is a choice, not yes or no ("…, or not?" still is).
+      if (/\bor\b(?! not\b)/i.test(question)) return null;
+      if (PROCEED.test(question)) return 'proceed';
+      if (YES_NO.test(question)) return 'yesno';
+      return null;
+    }
+  }
+  const last = text.split(/\n|[.!](?:\s|$)/).filter(s => s.trim()).pop() ?? '';
+  if (INVITE.test(last) && INVITE_ACTION.test(last) && !OPEN_ENDED.test(last)) return 'proceed';
+  return null;
 }
 
 export function makeTitle(text: string): string {

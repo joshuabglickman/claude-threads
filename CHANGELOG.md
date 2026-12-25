@@ -2,6 +2,12 @@
 
 New features raise the middle number; bug fixes raise the last one. Newest first.
 
+## 1.3.0
+
+- **Yes and No buttons.** When Claude ends a reply with a yes/no question ("Does that match what you expected?"), **Yes** and **No** buttons appear under it.
+- **"Go ahead" shows up more often.** It now also appears when a short note follows the question ("Should I deploy? It takes a few minutes."), and when Claude asks without a question mark ("Let me know if you want me to proceed."). A **No** button sits next to it. Claude is also asked to end with the question, so the buttons can appear.
+- **No "Go ahead" for choices.** A question like "Should I use Postgres or MySQL?" no longer shows a "Go ahead" button, since that wouldn't answer it.
+
 ## 1.2.1
 
 - **No more garbled panel in IntelliJ.** Since 1.1.0, parts of the panel could go black or show leftover pieces of older content, mostly on 4K screens where the panel is enlarged. IntelliJ now enlarges the panel with the browser's own zoom, which redraws properly.
