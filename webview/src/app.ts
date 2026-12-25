@@ -11,6 +11,7 @@ import { HostImage, MODELS, PERMISSION_MODES, WebviewMessage } from './protocol'
 import type { PermissionAnswer, QuestionPick } from './runner';
 import type { ThreadStore } from './store';
 import { autoZoom, fontFamilyCss, stepZoom, validFontSize, validZoom } from './zoom';
+import { redrawAfterChanges } from './repaint';
 
 const NARROW_WIDTH = 620;
 
@@ -217,6 +218,7 @@ export class App {
     });
 
     this.initZoom();
+    if (host.kind === 'intellij') redrawAfterChanges(root, () => host.post({ type: 'redraw' }));
 
     store.onChange(() => this.scheduleRender());
     // Elapsed times tick while anything runs.

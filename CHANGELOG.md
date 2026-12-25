@@ -2,6 +2,10 @@
 
 New features raise the middle number; bug fixes raise the last one. Newest first.
 
+## 1.3.1
+
+- **Panel garbling fixed for real in IntelliJ 2026.3.** Pieces of older content could still stay on screen, such as a dark block over a permission card or an old "Always allowed" line over its buttons. IntelliJ 2026.3 draws the panel in a separate process and sometimes loses part of an update. The panel now has itself redrawn completely right after anything changes, which clears any leftovers.
+
 ## 1.3.0
 
 - **Yes and No buttons.** When Claude ends a reply with a yes/no question ("Does that match what you expected?"), **Yes** and **No** buttons appear under it.

@@ -73,6 +73,16 @@ import java.util.Map;
  */
 public final class WebviewPanel extends JPanel implements Disposable {
     private static final Logger LOG = Logger.getInstance(WebviewPanel.class);
+    /** CefBrowser.invalidate(): newer IntelliJ versions only, the ones whose out-of-process browser needs it. */
+    private static final java.lang.reflect.Method INVALIDATE = findInvalidate();
+
+    private static java.lang.reflect.Method findInvalidate() {
+        try {
+            return CefBrowser.class.getMethod("invalidate");
+        } catch (NoSuchMethodException e) {
+            return null;
+        }
+    }
     private static final Gson GSON = new Gson();
 
     private final Project project;
@@ -444,6 +454,16 @@ public final class WebviewPanel extends JPanel implements Disposable {
 
     // ------------------------------------------------------------------------------------------------ messages
 
+    /** Has the whole frame painted again, over parts that IntelliJ 2026.3's out-of-process browser left stale. */
+    private void redraw() {
+        if (INVALIDATE == null) return;
+        try {
+            INVALIDATE.invoke(browser.getCefBrowser());
+        } catch (ReflectiveOperationException e) {
+            LOG.debug("Couldn't redraw the Claude Threads panel", e);
+        }
+    }
+
     /** Called on a CEF thread. */
     private void handle(JsonObject m) {
         String type = m.get("type").getAsString();
@@ -500,6 +520,7 @@ public final class WebviewPanel extends JPanel implements Disposable {
             case "setZoom" -> ClaudeSettings.getInstance().setZoom(m.get("zoom").getAsInt());
             // Chromium's zoom level: each step is a factor of 1.2.
             case "setPageZoom" -> browser.getCefBrowser().setZoomLevel(Math.log(m.get("factor").getAsDouble()) / Math.log(1.2));
+            case "redraw" -> redraw();
             case "openSettings" -> onEdt(() -> ShowSettingsUtil.getInstance().showSettingsDialog(project, ClaudeSettingsConfigurable.class));
             default -> LOG.debug("Unknown message from the Claude Threads UI: " + type);
         }

@@ -67,6 +67,8 @@ export type WebviewMessage =
   | { type: 'setZoom'; zoom: number }
   /** IntelliJ only: zoom the page with the browser's own zoom, by this factor (1 = 100%). */
   | { type: 'setPageZoom'; factor: number }
+  /** IntelliJ only: have the browser paint the whole frame again (see repaint.ts). */
+  | { type: 'redraw' }
   /**
    * Files dropped on the page that the page can't read itself (e.g. dragged from the IDE's file tree, which only
    * gives their URIs). The host answers with `attachImages` for images and `insertText` with the paths of the rest.
