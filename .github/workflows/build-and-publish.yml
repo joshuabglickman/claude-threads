@@ -10,12 +10,17 @@ jobs:
   build:
     runs-on: ubuntu-latest
     env:
-      # Job-level so the publish step's `if` can see whether the secret is set.
+      # Job-level so the publish steps' `if` can see whether the secrets are set.
       PUBLISH_TOKEN: ${{ secrets.PUBLISH_TOKEN }}
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # full history: the plugin version is the commit count
+          fetch-depth: 0 # full history: the patch version counts commits (scripts/version.mjs)
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
 
       - uses: actions/setup-java@v6
         with:
@@ -24,17 +29,38 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Build plugin
+      # ------------------------------------------------------------------ shared web UI
+      - name: Install npm dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Type-check and test the shared UI and VS Code extension
+        run: |
+          npm run build -w webview
+          npm run typecheck
+          npm test
+
+      # ------------------------------------------------------------------ IntelliJ plugin
+      - name: Build IntelliJ plugin
         run: ./gradlew buildPlugin
 
-      - name: Upload plugin zip
+      - name: Upload IntelliJ plugin
         uses: actions/upload-artifact@v7
         with:
-          name: plugin
+          name: intellij-plugin
           path: build/distributions/*.zip
 
-      # Runs only on master, and only once the Marketplace secrets are configured
-      # (the very first version must be uploaded by hand at plugins.jetbrains.com).
+      # ------------------------------------------------------------------ VS Code extension
+      - name: Package VS Code extension
+        run: npm run package -w vscode
+
+      - name: Upload VS Code extension
+        uses: actions/upload-artifact@v7
+        with:
+          name: vscode-extension
+          path: vscode/*.vsix
+
+      # ------------------------------------------------------------------ publishing (master only, once secrets exist)
+      # The very first IntelliJ version must be uploaded by hand at plugins.jetbrains.com.
       - name: Sign and publish to JetBrains Marketplace
         if: github.ref == 'refs/heads/master' && github.event_name == 'push' && env.PUBLISH_TOKEN != ''
         env:
@@ -42,3 +68,8 @@ jobs:
           PRIVATE_KEY: ${{ secrets.PRIVATE_KEY }}
           PRIVATE_KEY_PASSWORD: ${{ secrets.PRIVATE_KEY_PASSWORD }}
         run: ./gradlew publishPlugin
+
+      - name: Publish to the VS Code Marketplace
+        if: github.ref == 'refs/heads/master' && github.event_name == 'push' && env.VSCE_PAT != ''
+        working-directory: vscode
+        run: npx --no-install vsce publish --no-dependencies --packagePath *.vsix

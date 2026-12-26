@@ -1,0 +1,16 @@
+{
+  "name": "claude-threads-monorepo",
+  "private": true,
+  "description": "Threads for Claude Code: one shared web UI hosted by an IntelliJ plugin and a VS Code extension.",
+  "license": "MIT",
+  "workspaces": [
+    "webview",
+    "vscode"
+  ],
+  "scripts": {
+    "build": "npm run build -w webview && npm run build -w vscode",
+    "typecheck": "npm run typecheck -w webview && npm run typecheck -w vscode",
+    "test": "npm test -w webview",
+    "package:vscode": "npm run package -w vscode"
+  }
+}
